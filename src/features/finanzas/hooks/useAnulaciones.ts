@@ -60,7 +60,10 @@ export function useAnularGasto(): UseMutationResult<
         p_motivo_tipo: input.motivo_tipo,
         p_motivo_detalle: input.motivo_detalle ?? null,
       });
-      if (error) throw new Error(mapPostgrestError(error));
+      if (error) {
+        console.error('[fn_anular_gasto] error crudo:', error);
+        throw new Error(mapPostgrestError(error));
+      }
       if (!data) {
         throw new Error(
           'La anulación se procesó pero no recibimos los datos. Refrescá la lista.',
@@ -114,7 +117,10 @@ export function useAnularPagoCuota(): UseMutationResult<
         p_motivo_tipo: input.motivo_tipo,
         p_motivo_detalle: input.motivo_detalle ?? null,
       });
-      if (error) throw new Error(mapPostgrestError(error));
+      if (error) {
+        console.error('[fn_anular_pago_cuota] error crudo:', error);
+        throw new Error(mapPostgrestError(error));
+      }
       if (!data) {
         throw new Error(
           'La anulación se procesó pero no recibimos los datos. Refrescá la lista.',
