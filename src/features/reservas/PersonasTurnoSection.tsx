@@ -2060,10 +2060,10 @@ function CobrarPersonaInline({
                     'disabled:cursor-not-allowed disabled:opacity-50',
                     isSelected
                       ? 'border-primary bg-primary text-primary-foreground shadow-sm font-semibold'
-                      : 'border-border bg-background text-foreground hover:bg-muted/80',
+                      : 'border-border bg-card text-foreground font-semibold shadow-2xs hover:bg-muted/80',
                   )}
                 >
-                  <span>{c.nombre}</span>
+                  <span className="font-bold">{c.nombre}</span>
                   {c.tipo !== 'efectivo' && (
                     <span
                       className={cn(

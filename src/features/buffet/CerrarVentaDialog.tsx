@@ -1306,7 +1306,7 @@ function CerrarVentaBody({
                             : 'border-border bg-background text-foreground hover:bg-muted',
                         )}
                       >
-                        <span className="truncate w-full font-medium">{c.nombre}</span>
+                        <span className="truncate w-full font-bold">{c.nombre}</span>
                         <span
                           className={cn(
                             'text-[9px] px-1 py-0.5 rounded font-normal uppercase tracking-wider',

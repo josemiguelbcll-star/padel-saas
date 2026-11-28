@@ -29,6 +29,7 @@ import {
   type OrigenMovimientoCuenta,
   type MovimientoCuentaItem,
 } from './hooks/useMovimientosCuentas';
+import { useTurnosCajaHistorial } from './hooks/useTurnosCajaHistorial';
 
 const AR_TZ = 'America/Argentina/Buenos_Aires';
 type FiltroTipoMovimiento = 'todos' | 'ingresos' | 'egresos' | 'transferencias';
@@ -57,6 +58,23 @@ const fechaHoraFmt = new Intl.DateTimeFormat('es-AR', {
 function fmtFechaHora(iso: string): string {
   try {
     return fechaHoraFmt.format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+const turnoFmt = new Intl.DateTimeFormat('es-AR', {
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: AR_TZ,
+});
+
+function fmtTurno(iso: string): string {
+  try {
+    return turnoFmt.format(new Date(iso));
   } catch {
     return iso;
   }
@@ -131,15 +149,24 @@ export function MovimientosCuentasPage() {
   const [desde, setDesde] = useState<string>(inicioMesAR);
   const [hasta, setHasta] = useState<string>(hoyAR);
   const [cuentaId, setCuentaId] = useState<number | null>(null);
+  const [turnoCajaId, setTurnoCajaId] = useState<number | null>(null);
   const [usuarioId, setUsuarioId] = useState<string | 'todos'>('todos');
   const [filtroTipo, setFiltroTipo] = useState<FiltroTipoMovimiento>('todos');
   const [search, setSearch] = useState('');
   const [movimientoDetalle, setMovimientoDetalle] = useState<MovimientoCuentaItem | null>(null);
 
+  const turnosQuery = useTurnosCajaHistorial();
+  const turnosFiltrados = useMemo(() => {
+    return (turnosQuery.data ?? []).filter(
+      (t) => t.fecha_jornada >= desde && t.fecha_jornada <= hasta
+    );
+  }, [turnosQuery.data, desde, hasta]);
+
   const movimientosQuery = useMovimientosCuentas({
     desde,
     hasta,
     cuentaId,
+    turnoCajaId,
   });
 
   const rawRows = useMemo(() => movimientosQuery.data ?? [], [movimientosQuery.data]);
@@ -462,8 +489,8 @@ export function MovimientosCuentasPage() {
           </div>
         </div>
 
-        {/* Fila 2: Rango personalizado, usuario, tipo y buscador */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end pt-2 border-t border-border/60">
+        {/* Fila 2: Rango personalizado, turno, usuario, tipo y buscador */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 items-end pt-2 border-t border-border/60">
           <div className="space-y-1">
             <Label className="text-xs">Desde</Label>
             <Input
@@ -482,6 +509,25 @@ export function MovimientosCuentasPage() {
               onChange={(e) => setHasta(e.target.value)}
               className="h-8 text-xs"
             />
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-xs">Turno de caja</Label>
+            <select
+              value={turnoCajaId ?? 'todos'}
+              onChange={(e) =>
+                setTurnoCajaId(e.target.value === 'todos' ? null : Number(e.target.value))
+              }
+              className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="todos">Todos los turnos</option>
+              {turnosFiltrados.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {fmtTurno(t.abierta_en)} ·{' '}
+                  {t.cerrada_en ? `Cerrada ${fmtTurno(t.cerrada_en)}` : 'Abierta'}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="space-y-1">

@@ -31,12 +31,14 @@ export interface MovimientoCuentaItem {
   usuario_id: string | null;
   usuario_nombre: string;
   usuario_rol: string | null;
+  turno_caja_id: number | null;
 }
 
 export interface UseMovimientosCuentasArgs {
   desde?: string;
   hasta?: string;
   cuentaId?: number | null;
+  turnoCajaId?: number | null;
 }
 
 export const MOVIMIENTOS_CUENTAS_QUERY_KEY = ['movimientos_cuentas'] as const;
@@ -45,11 +47,12 @@ export function useMovimientosCuentas({
   desde,
   hasta,
   cuentaId,
+  turnoCajaId,
 }: UseMovimientosCuentasArgs): UseQueryResult<MovimientoCuentaItem[], Error> {
   const { club } = useSession();
 
   return useQuery<MovimientoCuentaItem[], Error>({
-    queryKey: [...MOVIMIENTOS_CUENTAS_QUERY_KEY, club?.id, desde, hasta, cuentaId],
+    queryKey: [...MOVIMIENTOS_CUENTAS_QUERY_KEY, club?.id, desde, hasta, cuentaId, turnoCajaId],
     enabled: Boolean(club?.id),
     queryFn: async () => {
       if (!club?.id) return [];
@@ -60,6 +63,9 @@ export function useMovimientosCuentas({
         .eq('club_id', club.id);
       if (cuentaId !== undefined && cuentaId !== null) {
         query = query.eq('cuenta_id', cuentaId);
+      }
+      if (turnoCajaId !== undefined && turnoCajaId !== null) {
+        query = query.eq('turno_caja_id', turnoCajaId);
       }
       if (desde) query = query.gte('fecha_hora', `${desde}T00:00:00.000-03:00`);
       if (hasta) query = query.lte('fecha_hora', `${hasta}T23:59:59.999-03:00`);
