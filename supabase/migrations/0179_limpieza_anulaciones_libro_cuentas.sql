@@ -38,8 +38,9 @@
 --      Movimientos de cuenta. Se mantiene el medio='transferencia' como
 --      condición alternativa para cobros viejos con cuenta_id NULL.
 --      Además las ventas se listan por venta_pagos (granularidad real,
---      igual que el libro mayor) y se agregan las reversiones
---      (negativas) de ventas anuladas.
+--      igual que el libro mayor). Decisión del dueño: lo ANULADO no
+--      aparece en Transferencias — ni cobro ni reversión (las ventas
+--      anuladas quedan fuera por el filtro activa=TRUE).
 --   7. v_movimientos_cuenta_detalle_sin_reversion y
 --      v_movimientos_cuenta_detalle: nueva columna turno_caja_id al final
 --      (permite filtrar Movimientos de cuenta por turno de caja en el
@@ -929,8 +930,8 @@ GRANT SELECT ON public.v_movimientos_cuenta_detalle TO authenticated;
 --      - Ventas se listan por venta_pagos (granularidad real por pago,
 --        consistente con v_movimientos_cuenta; antes usaba ventas.cuenta_id
 --        que solo refleja un pago).
---      - Nueva rama de reversiones (monto NEGATIVO) para trazabilidad de
---        anulaciones en la conciliación.
+--      - Lo ANULADO no aparece: las ventas anuladas quedan fuera por
+--        activa=TRUE (decisión del dueño — ni cobro ni reversión).
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION fn_transferencias_dia(
   p_desde DATE,
@@ -1013,24 +1014,6 @@ AS $$
     AND cc.fecha_hora >= b.desde_ts
     AND cc.fecha_hora <  b.hasta_ts
 
-  UNION ALL
-  -- 4. Reversiones de pagos (anulaciones de venta). Monto NEGATIVO: la
-  --    plata "salió" de la cuenta → trazabilidad en conciliación.
-  SELECT
-    'venta-rev:' || vpr.id::text,
-    vpr.fecha_hora,
-    'venta'::text,
-    'Reversión venta #' || vpr.venta_id::text,
-    NULL::text,
-    (-1 * vpr.monto)::numeric,
-    vpr.cuenta_id
-  FROM venta_pagos_reversiones vpr
-  CROSS JOIN bounds b
-  LEFT JOIN cuentas c ON c.id = vpr.cuenta_id
-  WHERE (c.es_caja_fisica = FALSE OR vpr.medio_pago = 'transferencia')
-    AND vpr.fecha_hora >= b.desde_ts
-    AND vpr.fecha_hora <  b.hasta_ts
-
   ORDER BY fecha_hora DESC;
 $$;
 
@@ -1052,7 +1035,8 @@ COMMIT;
 --     EXCEPCIÓN esperada: cobros de turno/clase anulados con caja cerrada
 --     que hubieran generado ajuste — esos SÍ corrigen el saldo (antes
 --     restaban dos veces).
--- (c) fn_transferencias_dia muestra 'venta-rev:N' negativos para las
---     ventas anuladas por transferencia (DOMO #172/#173).
+-- (c) fn_transferencias_dia NO muestra las ventas anuladas (DOMO #172/#173
+--     quedan fuera) y SÍ muestra los cobros mp→cuentas bancarias que antes
+--     eran invisibles (ej. Signo Brubank).
 -- (d) Un ajuste manual nuevo (Registrar movimiento) sigue impactando la
 --     cuenta (impacta_cuenta defaults TRUE).

@@ -32,6 +32,7 @@ const FlujoCajaPage = lazy(() => import('@/features/finanzas/flujo/FlujoCajaPage
 const GastosPage = lazy(() => import('@/features/finanzas/GastosPage').then((m) => ({ default: m.GastosPage })));
 const OtrosIngresosPage = lazy(() => import('@/features/finanzas/OtrosIngresosPage').then((m) => ({ default: m.OtrosIngresosPage })));
 const CuentasPorPagarPage = lazy(() => import('@/features/finanzas/CuentasPorPagarPage').then((m) => ({ default: m.CuentasPorPagarPage })));
+const AnulacionesPage = lazy(() => import('@/features/finanzas/AnulacionesPage').then((m) => ({ default: m.AnulacionesPage })));
 const PlataformaPage = lazy(() => import('@/features/plataforma/PlataformaPage').then((m) => ({ default: m.PlataformaPage })));
 
 // Config layout & subpages
@@ -216,6 +217,7 @@ export function App() {
           <Route path="gastos" element={<ModuleRoute modulo="finanzas"><GastosPage /></ModuleRoute>} />
           <Route path="otros-ingresos" element={<ModuleRoute modulo="finanzas"><OtrosIngresosPage /></ModuleRoute>} />
           <Route path="cxp" element={<ModuleRoute modulo="finanzas"><CuentasPorPagarPage /></ModuleRoute>} />
+          <Route path="anulaciones" element={<ModuleRoute modulo="anulaciones"><AnulacionesPage /></ModuleRoute>} />
 
           <Route path="configuracion" element={<ModuleRoute modulo="configuracion"><ConfiguracionLayout /></ModuleRoute>}>
             <Route index element={<Navigate to="marca" replace />} />
