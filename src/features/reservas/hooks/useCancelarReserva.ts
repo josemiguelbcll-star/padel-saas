@@ -17,10 +17,11 @@ export interface CancelarReservaInput {
 }
 
 /**
- * Cancela una reserva vía `fn_cancelar_reserva` (0055/0138), que aplica la
- * regla de integridad server-side: conserva los pagos como ingreso de Canchas,
- * y solo rechaza turnos con consumos o ya cerrados. Setea estado='cancelada'
- * para liberar el slot vía el EXCLUDE no_overlap_reservas.
+ * Cancela una reserva vía `fn_cancelar_reserva` (0055/0138/0180), que aplica
+ * la regla de integridad server-side: conserva solo las señas como
+ * penalidad y anula el resto de los cobros, y solo rechaza turnos con
+ * consumos o ya cerrados. Setea estado='cancelada' para liberar el slot
+ * vía el EXCLUDE no_overlap_reservas.
  */
 export function useCancelarReserva(): UseMutationResult<
   Reserva,

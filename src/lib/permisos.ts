@@ -11,6 +11,7 @@ export const SECCIONES_PERMISOS = [
   { key: 'inventario', label: 'Inventario', descripcion: 'Gestión de stock, proveedores y órdenes de compra.' },
   { key: 'ordenes_compra', label: 'Órdenes de compra', descripcion: 'Crear, editar y cancelar órdenes de compra a proveedores.' },
   { key: 'ventas', label: 'Ventas — historial', descripcion: 'Ver el historial de ventas y anular o corregir ventas.' },
+  { key: 'anulaciones', label: 'Anulaciones', descripcion: 'Ver el registro de todo lo anulado (ventas, cobros, gastos) para auditoría.' },
   { key: 'configuracion', label: 'Configuración', descripcion: 'Editar canchas, tarifas, horarios, profesores y marca.' },
 ] as const;
 
@@ -40,6 +41,7 @@ export const DEFAULT_PERMISOS: Record<string, PermisoModulo> = {
   inventario: { ver: false, editar: false },
   ordenes_compra: { ver: false, editar: false },
   ventas: { ver: true, editar: false },
+  anulaciones: { ver: false, editar: false },
   configuracion: { ver: true, editar: false },
 };
 

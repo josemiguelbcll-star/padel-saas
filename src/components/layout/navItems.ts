@@ -120,6 +120,7 @@ export const navItems: NavItem[] = [
       { label: 'Gastos', to: '/app/gastos', icon: TrendingDown },
       { label: 'Ingresos', to: '/app/otros-ingresos', icon: TrendingUp },
       { label: 'Cuentas por pagar', to: '/app/cxp', icon: Receipt },
+      { label: 'Anulaciones', to: '/app/anulaciones', icon: FileText, modulo: 'anulaciones' },
     ],
   },
   {
