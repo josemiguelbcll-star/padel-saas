@@ -14,7 +14,6 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { useCajaAbierta } from '@/features/caja/hooks/useCajaAbierta';
 import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
-import { useMediosCuentaDefault } from '@/features/configuracion/hooks/useMediosCuentaDefault';
 import type { MedioPago } from '@/types/database';
 import { MEDIO_PAGO_LABEL, MEDIOS_PAGO } from './finanzasSchemas';
 import { usePagarCuota } from './hooks/usePagarCuota';
@@ -63,7 +62,6 @@ export function PagarCuotaDialog({
 }: PagarCuotaDialogProps) {
   const cajaQuery = useCajaAbierta();
   const cuentasQuery = useCuentas();
-  const mediosDefaultQuery = useMediosCuentaDefault();
   const pagar = usePagarCuota();
 
   const [fechaPago, setFechaPago] = useState<string>(todayISO());
@@ -71,20 +69,8 @@ export function PagarCuotaDialog({
   const [cuentaId, setCuentaId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const porMedioDefault = useMemo(() => {
-    const m = new Map<MedioPago, number>();
-    for (const row of mediosDefaultQuery.data ?? []) m.set(row.medio_pago, row.cuenta_id);
-    return m;
-  }, [mediosDefaultQuery.data]);
-
   const cuentasActivas = useMemo(() => {
     return (cuentasQuery.data ?? []).filter((c) => c.activa);
-  }, [cuentasQuery.data]);
-
-  const cuentasById = useMemo(() => {
-    const m = new Map<number, string>();
-    for (const c of cuentasQuery.data ?? []) m.set(c.id, c.nombre);
-    return m;
   }, [cuentasQuery.data]);
 
   const pending = pagar.isPending;
@@ -95,11 +81,10 @@ export function PagarCuotaDialog({
     if (open) {
       setFechaPago(todayISO());
       setMedioPago('transferencia');
-      const def = porMedioDefault.get('transferencia') ?? null;
-      setCuentaId(def);
+      setCuentaId(null);
       setError(null);
     }
-  }, [open, cuota?.id, porMedioDefault]);
+  }, [open, cuota?.id]);
 
   if (!cuota) return null;
 
@@ -115,7 +100,7 @@ export function PagarCuotaDialog({
   function handleMedioChange(nextMedio: MedioPago | '') {
     setMedioPago(nextMedio);
     if (nextMedio) {
-      setCuentaId(porMedioDefault.get(nextMedio) ?? null);
+      setCuentaId(null);
     }
   }
 
@@ -129,6 +114,10 @@ export function PagarCuotaDialog({
     }
     if (medioPago === '') {
       setError('Elegí el medio de pago.');
+      return;
+    }
+    if (cuentaId === null) {
+      setError('Elegí la cuenta de origen del pago.');
       return;
     }
     try {
@@ -154,9 +143,6 @@ export function PagarCuotaDialog({
     : cuota.total_cuotas > 0
       ? `Cuota ${cuota.numero} de ${cuota.total_cuotas}`
       : `Cuota ${cuota.numero}`;
-
-  const defaultCuentaId = medioPago ? porMedioDefault.get(medioPago) : null;
-  const defaultCuentaNombre = defaultCuentaId ? cuentasById.get(defaultCuentaId) : null;
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -274,11 +260,7 @@ export function PagarCuotaDialog({
               disabled={pending}
               className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <option value="">
-                {defaultCuentaNombre
-                  ? `— Por defecto (${defaultCuentaNombre}) —`
-                  : '— Sin asignar / Cuenta por defecto —'}
-              </option>
+              <option value="">— Elegí cuenta —</option>
               {cuentasActivas.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nombre} {c.es_caja_fisica ? '(Caja física)' : `(${c.tipo})`}

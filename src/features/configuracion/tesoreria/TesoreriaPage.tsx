@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Info, Pencil, Plus, Power, PowerOff, Wallet } from 'lucide-react';
+import { Pencil, Plus, Power, PowerOff, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useSession } from '@/features/auth';
@@ -9,7 +9,6 @@ import {
 } from '@/features/configuracion/hooks/useCuentas';
 import type { CuentaConSaldo, TipoCuenta } from '@/types/database';
 import { CuentaFormDialog } from './CuentaFormDialog';
-import { MediosCuentaSection } from './MediosCuentaSection';
 
 const TIPO_LABEL: Record<TipoCuenta, string> = {
   efectivo: 'Efectivo',
@@ -90,18 +89,6 @@ export function TesoreriaPage() {
         )}
       </header>
 
-      {/* Nota honesta sobre el saldo en esta etapa */}
-      <div className="flex items-start gap-2 rounded-md border border-primary/30 bg-primary/5 p-3 text-xs">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-        <p className="text-muted-foreground">
-          Por ahora el saldo que se muestra es el{' '}
-          <strong className="text-foreground">saldo inicial</strong> que cargaste.
-          Los movimientos (cobros y pagos) se sumarán al saldo cuando conectemos
-          las cuentas a los cobros — eso es la próxima etapa. No estamos
-          mostrando datos que todavía no existen.
-        </p>
-      </div>
-
       {toggleError && (
         <div
           role="alert"
@@ -121,8 +108,6 @@ export function TesoreriaPage() {
           void toggleActiva(c);
         }}
       />
-
-      <MediosCuentaSection cuentas={cuentas} isAdmin={canEdit} />
 
       <CuentaFormDialog
         open={formOpen}

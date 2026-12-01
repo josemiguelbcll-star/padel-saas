@@ -12,6 +12,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCerrarCaja } from './hooks/useCerrarCaja';
+import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
 import {
   useResumenCajaAbierta,
   type ResumenCaja,
@@ -56,11 +57,25 @@ export function CerrarCajaDialog({
   turnoCajaId,
 }: CerrarCajaDialogProps) {
   const resumenQuery = useResumenCajaAbierta(turnoCajaId);
+  const cuentasQuery = useCuentas();
   const cerrar = useCerrarCaja();
   const [contadoStr, setContadoStr] = useState('');
   const [observaciones, setObservaciones] = useState('');
+  const [difAccion, setDifAccion] = useState<'' | 'dejar_en_caja' | 'retirado'>('');
+  const [difCuentaId, setDifCuentaId] = useState<number | null>(null);
+  const [difMotivo, setDifMotivo] = useState('');
   const [errors, setErrors] = useState<
-    Partial<Record<'efectivoContado' | 'observaciones' | 'form', string>>
+    Partial<
+      Record<
+        | 'efectivoContado'
+        | 'observaciones'
+        | 'difAccion'
+        | 'difCuenta'
+        | 'difMotivo'
+        | 'form',
+        string
+      >
+    >
   >({});
 
   const pending = cerrar.isPending;
@@ -70,6 +85,9 @@ export function CerrarCajaDialog({
     if (open) {
       setContadoStr('');
       setObservaciones('');
+      setDifAccion('');
+      setDifCuentaId(null);
+      setDifMotivo('');
       setErrors({});
     }
   }, [open]);
@@ -86,6 +104,11 @@ export function CerrarCajaDialog({
       : Number(contadoStr);
   const diferenciaPreview =
     contadoNum !== null && resumen ? contadoNum - resumen.esperado : null;
+  const hayDiferencia =
+    diferenciaPreview !== null && Math.abs(diferenciaPreview) > 0.01;
+  const esSobrante = (diferenciaPreview ?? 0) > 0.01;
+  const cuentasActivas = (cuentasQuery.data ?? []).filter((c) => c.activa);
+  const cuentasNoCaja = cuentasActivas.filter((c) => !c.es_caja_fisica);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -107,11 +130,37 @@ export function CerrarCajaDialog({
       return;
     }
 
+    // 0183: si hay diferencia hay que declarar qué pasó con la plata.
+    const fe2: typeof errors = {};
+    if (hayDiferencia) {
+      if (difMotivo.trim() === '') {
+        fe2.difMotivo = 'Indicá el motivo de la diferencia.';
+      }
+      if (esSobrante) {
+        if (difAccion === '') {
+          fe2.difAccion = 'Elegí qué pasó con el sobrante.';
+        } else if (difAccion === 'retirado' && difCuentaId === null) {
+          fe2.difCuenta = 'Elegí la cuenta donde se depositó el sobrante.';
+        }
+      }
+    }
+    if (Object.keys(fe2).length > 0) {
+      setErrors(fe2);
+      return;
+    }
+
     try {
       await cerrar.mutateAsync({
         turnoCajaId,
         efectivoContado: parsed.data.efectivoContado,
         observaciones: parsed.data.observaciones,
+        diferenciaAccion: hayDiferencia && esSobrante ? difAccion : null,
+        diferenciaCuentaId:
+          hayDiferencia && esSobrante && difAccion === 'retirado'
+            ? difCuentaId
+            : null,
+        diferenciaMotivo:
+          hayDiferencia && difMotivo.trim() !== '' ? difMotivo.trim() : null,
       });
       onOpenChange(false);
     } catch (err) {
@@ -175,6 +224,106 @@ export function CerrarCajaDialog({
           {/* Preview de diferencia */}
           {diferenciaPreview !== null && resumen && (
             <DiferenciaPreview diferencia={diferenciaPreview} />
+          )}
+
+          {/* 0183: qué pasó con la diferencia */}
+          {hayDiferencia && (
+            <div className="space-y-3 rounded-md border border-border bg-muted/30 p-3">
+              {esSobrante ? (
+                <>
+                  <p className="text-xs font-medium text-foreground">
+                    Sobrante de {currencyFmt.format(diferenciaPreview)} — se
+                    registra como <strong>otro ingreso</strong> (Sobrante de
+                    arqueo) en el estado de resultados.
+                  </p>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">¿Qué pasó con el sobrante?</Label>
+                    <div className="flex flex-col gap-1.5">
+                      <label className="flex items-center gap-2 text-sm">
+                        <input
+                          type="radio"
+                          name="dif-accion"
+                          checked={difAccion === 'dejar_en_caja'}
+                          onChange={() => setDifAccion('dejar_en_caja')}
+                          disabled={pending}
+                        />
+                        Queda en caja (pasa a la próxima)
+                      </label>
+                      <label className="flex items-center gap-2 text-sm">
+                        <input
+                          type="radio"
+                          name="dif-accion"
+                          checked={difAccion === 'retirado'}
+                          onChange={() => setDifAccion('retirado')}
+                          disabled={pending}
+                        />
+                        Se retiró o depositó
+                      </label>
+                    </div>
+                    {errors.difAccion && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {errors.difAccion}
+                      </p>
+                    )}
+                  </div>
+                  {difAccion === 'retirado' && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="dif-cuenta" className="text-xs">
+                        Cuenta donde se depositó
+                      </Label>
+                      <select
+                        id="dif-cuenta"
+                        value={difCuentaId ?? ''}
+                        onChange={(e) =>
+                          setDifCuentaId(
+                            e.target.value === '' ? null : Number(e.target.value),
+                          )
+                        }
+                        disabled={pending}
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <option value="">Elegí cuenta…</option>
+                        {cuentasNoCaja.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.nombre}
+                          </option>
+                        ))}
+                      </select>
+                      {errors.difCuenta && (
+                        <p role="alert" className="text-xs text-destructive">
+                          {errors.difCuenta}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="text-xs font-medium text-foreground">
+                  Faltante de {currencyFmt.format(Math.abs(diferenciaPreview))}{' '}
+                  — se descuenta de la caja (no impacta el estado de
+                  resultados).
+                </p>
+              )}
+              <div className="space-y-1">
+                <Label htmlFor="dif-motivo" className="text-xs">
+                  Motivo de la diferencia <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="dif-motivo"
+                  value={difMotivo}
+                  onChange={(e) => setDifMotivo(e.target.value)}
+                  disabled={pending}
+                  maxLength={500}
+                  placeholder="Ej: error de vuelto, billete trucho, retiro del dueño…"
+                  aria-invalid={!!errors.difMotivo}
+                />
+                {errors.difMotivo && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {errors.difMotivo}
+                  </p>
+                )}
+              </div>
+            </div>
           )}
 
           {/* Observaciones */}
