@@ -14,18 +14,31 @@ export interface CerrarCajaInput {
   turnoCajaId: number;
   efectivoContado: number;
   observaciones?: string;
+  /** Solo si hay sobrante: 'dejar_en_caja' | 'retirado'. */
+  diferenciaAccion?: 'dejar_en_caja' | 'retirado' | null;
+  /** Cuenta destino del sobrante cuando accion='retirado'. */
+  diferenciaCuentaId?: number | null;
+  /** Motivo de la diferencia (obligatorio si hay sobrante o faltante). */
+  diferenciaMotivo?: string | null;
 }
 
 /**
- * Cierra la caja abierta con arqueo. Invoca `fn_cerrar_caja` (0022),
+ * Cierra la caja abierta con arqueo. Invoca `fn_cerrar_caja` (0183),
  * que server-side calcula el esperado (apertura + entradas efectivo +
  * ajustes − salidas) y guarda diferencia = contado − esperado.
+ *
+ * Si la diferencia no es cero, la RPC exige motivo y asienta la plata:
+ *   - Sobrante → OTRO INGRESO "Sobrante de arqueo" (unidad Financiero,
+ *     suma al EERR y al saldo de la cuenta elegida).
+ *   - Faltante → ajuste_negativo en la cuenta caja física (solo flujo
+ *     de caja, no toca el EERR).
  *
  * Errores posibles:
  *   - 'Esta caja ya está cerrada.'
  *   - 'No tenés permisos para cerrar la caja.'
  *   - 'El efectivo contado es obligatorio y no puede ser negativo.'
  *   - 'Caja no encontrada.'
+ *   - Errores de diferencia sin motivo/acción/cuenta (0183).
  *
  * Al éxito invalida las queries de caja abierta + resumen + movimientos
  * para que el panel vuelva al estado "sin caja abierta".
@@ -37,21 +50,23 @@ export function useCerrarCaja(): UseMutationResult<
 > {
   const queryClient = useQueryClient();
   return useMutation<TurnoCaja, Error, CerrarCajaInput>({
-    mutationFn: async ({ turnoCajaId, efectivoContado, observaciones }) => {
-     console.log('Datos para cerrar caja:', {
-  turnoCajaId,
-  efectivoContado,
-  observaciones,
-  usuario: (await supabase.auth.getUser()).data.user?.id
-});
+    mutationFn: async ({
+      turnoCajaId,
+      efectivoContado,
+      observaciones,
+      diferenciaAccion,
+      diferenciaCuentaId,
+      diferenciaMotivo,
+    }) => {
+      const { data, error } = await supabase.rpc('fn_cerrar_caja', {
+        p_turno_caja_id: turnoCajaId,
+        p_efectivo_contado: efectivoContado,
+        p_observaciones: observaciones ?? null,
+        p_diferencia_accion: diferenciaAccion ?? null,
+        p_diferencia_cuenta_id: diferenciaCuentaId ?? null,
+        p_diferencia_motivo: diferenciaMotivo ?? null,
+      });
 
-const { data, error } = await supabase.rpc('fn_cerrar_caja', {
-  p_turno_caja_id: turnoCajaId,
-  p_efectivo_contado: efectivoContado,
-  p_observaciones: observaciones ?? null,
-});
-
-console.log('Resultado cierre:', { data, error });
       if (error) throw new Error(mapPostgrestError(error));
       if (!data) {
         throw new Error('La función respondió sin datos. Refrescá el panel.');
@@ -66,6 +81,11 @@ console.log('Resultado cierre:', { data, error });
       void queryClient.invalidateQueries({
         queryKey: CAJA_MOVIMIENTOS_QUERY_KEY(variables.turnoCajaId),
       });
+      // La diferencia puede crear un otro_ingreso / ajuste de cuenta:
+      // refrescar saldos y movimientos de cuentas.
+      void queryClient.invalidateQueries({ queryKey: ['cuentas'] });
+      void queryClient.invalidateQueries({ queryKey: ['movimientos-cuentas'] });
+      void queryClient.invalidateQueries({ queryKey: ['otros-ingresos'] });
     },
   });
 }

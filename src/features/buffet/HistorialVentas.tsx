@@ -13,7 +13,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
-import { useMediosCuentaDefault } from '@/features/configuracion/hooks/useMediosCuentaDefault';
+
 import { mapCuentaTipoToMedio } from './cuentaMedios';
 import {
   PRODUCTOS_CON_STOCK_QUERY_KEY,
@@ -126,15 +126,6 @@ export function HistorialVentas() {
   );
   const jugadores = jugadoresQuery.data ?? [];
 
-  const mediosDefaultQuery = useMediosCuentaDefault();
-  const cuentaPorMedio = useMemo(() => {
-    const idsActivos = new Set(cuentasActivas.map((cuenta) => cuenta.id));
-    const mapa = new Map<MedioPago, number>();
-    for (const row of mediosDefaultQuery.data ?? []) {
-      if (idsActivos.has(row.cuenta_id)) mapa.set(row.medio_pago, row.cuenta_id);
-    }
-    return mapa;
-  }, [mediosDefaultQuery.data, cuentasActivas]);
   const cuentaFallback = useMemo(
     () =>
       cuentasActivas.find((c) => c.es_caja_fisica || c.tipo === 'efectivo') ??
@@ -143,15 +134,12 @@ export function HistorialVentas() {
     [cuentasActivas],
   );
 
-  // Todo pago sin cuenta explícita cae en una cuenta del club: primero la
-  // cuenta por defecto configurada para ese medio (Tesorería). El efectivo
-  // además tiene fallback a la caja física (la plata está en el cajón);
-  // el resto de los medios sin default queda sin cuenta, igual que al cobrar.
+  // Todo pago sin cuenta explícita: el efectivo cae en la caja física
+  // (la plata está en el cajón); el resto queda sin cuenta, igual que
+  // al cobrar sin elegirla.
   function cuentaEfectivaPago(pago: PagoDraft): number | null {
     if (pago.medioPago === 'cuenta_corriente') return null;
     if (pago.cuentaId !== null) return pago.cuentaId;
-    const porDefecto = cuentaPorMedio.get(pago.medioPago);
-    if (porDefecto !== undefined) return porDefecto;
     return pago.medioPago === 'efectivo' ? (cuentaFallback?.id ?? null) : null;
   }
 
@@ -737,8 +725,7 @@ export function HistorialVentas() {
                       <option value="cc">Cuenta corriente (cliente)</option>
                       {MEDIOS_PAGO.filter((m) => m !== 'cuenta_corriente').map((m) => {
                         const cuentaResuelta =
-                          cuentaPorMedio.get(m) ??
-                          (m === 'efectivo' ? cuentaFallback?.id : undefined);
+                          m === 'efectivo' ? cuentaFallback?.id : undefined;
                         const nombreCuenta = cuentaResuelta
                           ? todasLasCuentas.find((c) => c.id === cuentaResuelta)?.nombre
                           : null;

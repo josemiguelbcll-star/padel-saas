@@ -24,7 +24,7 @@ import {
   MEDIOS_PAGO,
 } from '@/features/finanzas/finanzasSchemas';
 import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
-import { useMediosCuentaDefault } from '@/features/configuracion/hooks/useMediosCuentaDefault';
+
 import { mapCuentaTipoToMedio } from '@/features/buffet/cuentaMedios';
 import type {
   CondicionFiscalClub,
@@ -1357,7 +1357,6 @@ interface DestinoPagoSelectProps {
   cuentaId: number | null;
   cuentasActivas: CuentaConSaldo[];
   todasLasCuentas: CuentaConSaldo[];
-  cuentaPorMedio: Map<MedioPago, number>;
   cuentaFallbackId: number | null;
   disabled: boolean;
   onChange: (medio: MedioPago | '', cuentaId: number | null) => void;
@@ -1375,7 +1374,6 @@ function DestinoPagoSelect({
   cuentaId,
   cuentasActivas,
   todasLasCuentas,
-  cuentaPorMedio,
   cuentaFallbackId,
   disabled,
   onChange,
@@ -1428,8 +1426,7 @@ function DestinoPagoSelect({
       )}
       <optgroup label="Otros medios">
         {MEDIOS_PAGO_OC.map((m) => {
-          const cuentaResuelta =
-            cuentaPorMedio.get(m) ?? (m === 'efectivo' ? cuentaFallbackId : undefined);
+          const cuentaResuelta = m === 'efectivo' ? cuentaFallbackId : undefined;
           const nombreCuenta = cuentaResuelta
             ? todasLasCuentas.find((c) => c.id === cuentaResuelta)?.nombre
             : null;
@@ -1501,20 +1498,11 @@ function PagoPlanSection({
     Number.isFinite(anticipoVal) && anticipoVal >= 0 ? anticipoVal : 0;
 
   const cuentasQuery = useCuentas();
-  const mediosDefaultQuery = useMediosCuentaDefault();
   const todasLasCuentas = useMemo(() => cuentasQuery.data ?? [], [cuentasQuery.data]);
   const cuentasActivas = useMemo(
     () => todasLasCuentas.filter((c) => c.activa),
     [todasLasCuentas],
   );
-  const cuentaPorMedio = useMemo(() => {
-    const idsActivos = new Set(cuentasActivas.map((c) => c.id));
-    const mapa = new Map<MedioPago, number>();
-    for (const row of mediosDefaultQuery.data ?? []) {
-      if (idsActivos.has(row.cuenta_id)) mapa.set(row.medio_pago, row.cuenta_id);
-    }
-    return mapa;
-  }, [mediosDefaultQuery.data, cuentasActivas]);
   const cuentaFallbackId = useMemo(() => {
     const def =
       cuentasActivas.find((c) => c.es_caja_fisica || c.tipo === 'efectivo') ??
@@ -1585,7 +1573,6 @@ function PagoPlanSection({
               cuentaId={state.cuenta_pago_contado}
               cuentasActivas={cuentasActivas}
               todasLasCuentas={todasLasCuentas}
-              cuentaPorMedio={cuentaPorMedio}
               cuentaFallbackId={cuentaFallbackId}
               disabled={disabled}
               onChange={onDestinoPagoContadoChange}
@@ -1679,7 +1666,6 @@ function PagoPlanSection({
                       cuentaId={state.cuenta_pago_anticipo}
                       cuentasActivas={cuentasActivas}
                       todasLasCuentas={todasLasCuentas}
-                      cuentaPorMedio={cuentaPorMedio}
                       cuentaFallbackId={cuentaFallbackId}
                       disabled={disabled}
                       onChange={onDestinoPagoAnticipoChange}
