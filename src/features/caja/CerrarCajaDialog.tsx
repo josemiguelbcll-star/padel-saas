@@ -154,7 +154,8 @@ export function CerrarCajaDialog({
         turnoCajaId,
         efectivoContado: parsed.data.efectivoContado,
         observaciones: parsed.data.observaciones,
-        diferenciaAccion: hayDiferencia && esSobrante ? difAccion : null,
+        diferenciaAccion:
+          hayDiferencia && esSobrante && difAccion !== '' ? difAccion : null,
         diferenciaCuentaId:
           hayDiferencia && esSobrante && difAccion === 'retirado'
             ? difCuentaId
