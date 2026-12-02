@@ -5,9 +5,11 @@ import {
   PackagePlus,
   Pencil,
   Plus,
+  Search,
   Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   Dialog,
   DialogContent,
@@ -53,6 +55,7 @@ export function ProductosPage() {
   );
   const [toDelete, setToDelete] = useState<ProductoConStock | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [busqueda, setBusqueda] = useState('');
 
   // Conteos por línea para los badges de los tabs. Se calculan sobre
   // TODOS los productos (no solo los del tab activo) para que los
@@ -164,9 +167,25 @@ export function ProductosPage() {
         ))}
       </div>
 
+      <div className="relative max-w-sm">
+        <Search
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <Input
+          type="search"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          placeholder="Buscar por nombre, categoría, código, talla, color, precio o estado…"
+          className="pl-9 h-9 text-xs"
+          aria-label="Buscar producto"
+        />
+      </div>
+
       <ProductosTable
         query={productosQuery}
         lineaFiltro={tabActivo}
+        busqueda={busqueda}
         canEdit={canEdit}
         onEdit={openEdit}
         onCargarStock={openCargar}
@@ -252,6 +271,7 @@ export function ProductosPage() {
 interface ProductosTableProps {
   query: ReturnType<typeof useProductosConStock>;
   lineaFiltro: Linea;
+  busqueda: string;
   canEdit: boolean;
   onEdit: (p: ProductoConStock) => void;
   onCargarStock: (p: ProductoConStock) => void;
@@ -261,6 +281,7 @@ interface ProductosTableProps {
 function ProductosTable({
   query,
   lineaFiltro,
+  busqueda,
   canEdit,
   onEdit,
   onCargarStock,
@@ -291,18 +312,21 @@ function ProductosTable({
   }
 
   const productos = (query.data ?? []).filter(
-    (p) => p.linea === lineaFiltro,
+    (p) => p.linea === lineaFiltro && productoCoincide(p, busqueda),
   );
   const lineaLabel =
     lineaFiltro === 'buffet' ? 'buffet' : 'shop';
 
   if (productos.length === 0) {
+    const hayEnLinea = (query.data ?? []).some((p) => p.linea === lineaFiltro);
     return (
       <div className="rounded-md border border-dashed border-border p-8 text-center">
         <p className="text-sm text-muted-foreground">
-          {canEdit
-            ? `Todavía no agregaste productos de ${lineaLabel}. Cargá el primero para empezar a venderlo en el mostrador.`
-            : `El administrador todavía no agregó productos de ${lineaLabel}.`}
+          {busqueda.trim() && hayEnLinea
+            ? `Ningún producto de ${lineaLabel} coincide con "${busqueda.trim()}". Probá con otro término.`
+            : canEdit
+              ? `Todavía no agregaste productos de ${lineaLabel}. Cargá el primero para empezar a venderlo en el mostrador.`
+              : `El administrador todavía no agregó productos de ${lineaLabel}.`}
         </p>
       </div>
     );
@@ -588,5 +612,38 @@ function StockCell({ producto }: { producto: ProductoConStock }) {
     <span className="tabular-nums text-foreground">
       {producto.stock_actual}
     </span>
+  );
+}
+
+function normalizar(s: string | null | undefined): string {
+  return (s ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
+}
+
+/**
+ * Búsqueda multi-campo sobre el catálogo: nombre, categoría (label),
+ * código/SKU, talla, color, precio, costo, stock, mínimo y estado.
+ * Sin acentos ni mayúsculas; la coma decimal también matchea el punto.
+ */
+function productoCoincide(p: ProductoConStock, busqueda: string): boolean {
+  const q = normalizar(busqueda.trim());
+  if (!q) return true;
+  const variantes = [q, q.replace(',', '.')];
+  const campos = [
+    p.nombre,
+    CATEGORIA_LABEL[p.categoria],
+    p.codigo,
+    p.talla,
+    p.color,
+    p.activo ? 'activo' : 'inactivo',
+    String(p.precio),
+    p.costo === null ? '' : String(p.costo),
+    String(p.stock_actual),
+    String(p.stock_minimo),
+  ];
+  return campos.some((c) =>
+    variantes.some((v) => normalizar(c).includes(v)),
   );
 }
