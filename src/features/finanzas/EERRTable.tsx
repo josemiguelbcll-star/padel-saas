@@ -258,6 +258,34 @@ export function EERRTable({ actual, anterior, onDrill }: EERRTableProps) {
               actual={actual.resultado_neto}
               anterior={anterior?.resultado_neto ?? null}
               signoBueno="positivo"
+            />
+
+            {/* ── Líneas post-resultado-neto (0187) ─────────────────── */}
+            <FilaConcepto
+              label="Otros ingresos (caja)"
+              actual={actual.otros_ingresos_arqueo ?? 0}
+              anterior={anterior ? (anterior.otros_ingresos_arqueo ?? 0) : null}
+              signoBueno="positivo"
+              nivel="detalle"
+              ocultarSiCero
+            />
+            <FilaConcepto
+              label="− Retiros del dueño"
+              actual={-(actual.retiros_total ?? 0)}
+              anterior={anterior ? -(anterior.retiros_total ?? 0) : null}
+              signoBueno="negativo"
+              nivel="detalle"
+              ocultarSiCero
+            />
+            <FilaSubtotal
+              label="RESULTADO FINAL DEL CLUB"
+              actual={actual.resultado_final ?? actual.resultado_neto}
+              anterior={
+                anterior
+                  ? (anterior.resultado_final ?? anterior.resultado_neto)
+                  : null
+              }
+              signoBueno="positivo"
               destacarFuerte
             />
           </tbody>

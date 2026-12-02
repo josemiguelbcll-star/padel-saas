@@ -118,8 +118,8 @@ export function InformeDiarioView({
 
       <div className="mt-6 space-y-5">
         <KpiStrip informe={informe} />
-        {!informe.soloArqueos && <SeccionActividad informe={informe} />}
-        {!informe.soloArqueos && <SeccionClasesProfesor informe={informe} />}
+        <SeccionActividad informe={informe} />
+        <SeccionClasesProfesor informe={informe} />
 
         <div className="grid gap-4 xl:grid-cols-2">
           <SeccionCaja informe={informe} />

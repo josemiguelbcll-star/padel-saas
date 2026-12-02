@@ -12,6 +12,20 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAbrirCaja } from './hooks/useAbrirCaja';
+import { useUltimoArqueo } from './hooks/useUltimoArqueo';
+
+const currencyFmt = new Intl.NumberFormat('es-AR', {
+  style: 'currency',
+  currency: 'ARS',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+const fechaCortaFmt = new Intl.DateTimeFormat('es-AR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
 
 interface AbrirCajaDialogProps {
   open: boolean;
@@ -32,6 +46,7 @@ const abrirCajaSchema = z.object({
  */
 export function AbrirCajaDialog({ open, onOpenChange }: AbrirCajaDialogProps) {
   const abrirMutation = useAbrirCaja();
+  const ultimoArqueoQuery = useUltimoArqueo();
   const [montoStr, setMontoStr] = useState('');
   const [errorMonto, setErrorMonto] = useState<string | null>(null);
   const [errorForm, setErrorForm] = useState<string | null>(null);
@@ -50,6 +65,19 @@ export function AbrirCajaDialog({ open, onOpenChange }: AbrirCajaDialogProps) {
     if (pending) return;
     onOpenChange(next);
   }
+
+  // Validación contra el último arqueo: si el monto declarado no coincide
+  // con el efectivo contado del cierre anterior, avisar (no bloquea).
+  const ultimo = ultimoArqueoQuery.data ?? null;
+  const montoNum = montoStr.trim() === '' ? null : Number(montoStr);
+  const diffApertura =
+    ultimo?.efectivo_contado != null &&
+    montoNum !== null &&
+    !isNaN(montoNum)
+      ? Number((montoNum - Number(ultimo.efectivo_contado)).toFixed(2))
+      : null;
+  const avisoApertura =
+    diffApertura !== null && Math.abs(diffApertura) > 0.01 ? diffApertura : null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -108,6 +136,34 @@ export function AbrirCajaDialog({ open, onOpenChange }: AbrirCajaDialogProps) {
               </p>
             )}
           </div>
+
+          {/* Validación contra el último arqueo */}
+          {ultimo && ultimo.efectivo_contado != null && (
+            <div className="rounded-md border border-border bg-muted/30 p-2.5 text-xs text-muted-foreground">
+              <p>
+                Último arqueo ({fechaCortaFmt.format(new Date(ultimo.cerrada_en!))}):
+                contado{' '}
+                <span className="font-medium text-foreground">
+                  {currencyFmt.format(Number(ultimo.efectivo_contado))}
+                </span>
+              </p>
+              {avisoApertura !== null ? (
+                <p className="mt-1 font-medium text-amber-600">
+                  El monto declarado difiere en{' '}
+                  {avisoApertura > 0 ? '+' : '−'}
+                  {currencyFmt.format(Math.abs(avisoApertura))} del último
+                  arqueo — verificá que el fondo sea el correcto.
+                </p>
+              ) : (
+                montoNum !== null &&
+                !isNaN(montoNum) && (
+                  <p className="mt-1 text-emerald-600">
+                    Coincide con el último arqueo.
+                  </p>
+                )
+              )}
+            </div>
+          )}
 
           {errorForm && (
             <div

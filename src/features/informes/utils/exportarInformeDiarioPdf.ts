@@ -230,7 +230,6 @@ export async function exportarInformeDiarioPdf(
     y += 5;
   };
 
-  if (!solo) {
   sectionTitle(1, 'Actividad del día');
   const a = informe.actividad;
   const acts = [
@@ -296,7 +295,6 @@ export async function exportarInformeDiarioPdf(
     });
     y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
   }
-  }
 
   ensure(55);
   const colW = (CONTENT_W - gap) / 2;
@@ -304,7 +302,7 @@ export async function exportarInformeDiarioPdf(
   const rightX = M + colW + gap;
   const colTop = y;
 
-  sectionTitle(solo ? 1 : 2, 'Caja y medios de cobro');
+  sectionTitle(2, 'Caja y medios de cobro');
   const boxY = y;
   doc.setFillColor(...CARD);
   doc.roundedRect(leftX, boxY, colW, 52, 2, 2, 'F');
@@ -338,7 +336,7 @@ export async function exportarInformeDiarioPdf(
   doc.setFontSize(10);
   setInk();
   doc.text(
-    solo ? '2 · Ingresos cobrados por unidad' : '3 · Ingresos por unidad de negocio',
+    `${solo ? '3 · Ingresos cobrados por unidad' : '3 · Ingresos por unidad de negocio'}`,
     rightX,
     y,
   );
@@ -366,7 +364,7 @@ export async function exportarInformeDiarioPdf(
 
   if (solo && informe.jornadas.length > 0) {
     ensure(20 + informe.jornadas.length * 5);
-    sectionTitle(3, 'Arqueos del día');
+    sectionTitle(4, 'Arqueos del día');
     const fmtHora = (iso: string) =>
       new Date(iso).toLocaleTimeString('es-AR', {
         hour: '2-digit',
@@ -425,7 +423,7 @@ export async function exportarInformeDiarioPdf(
 
   if (informe.mapa && informe.mapa.horas.length > 0) {
     ensure(18 + informe.mapa.canchas.length * 6);
-    sectionTitle(4, 'Mapa de ocupación por cancha y hora');
+    sectionTitle(solo ? 5 : 4, 'Mapa de ocupación por cancha y hora');
     const mapa = informe.mapa;
     const cell = Math.min(6, (CONTENT_W - 32) / Math.max(mapa.horas.length, 1));
     doc.setFontSize(5);
@@ -576,7 +574,7 @@ export async function exportarInformeDiarioPdf(
   doc.setTextColor(...PEACH_INK);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
-  doc.text(`${solo ? '5' : '9'} · Alertas para resolver`, M + 3, y + 6);
+  doc.text(`${solo ? '6' : '9'} · Alertas para resolver`, M + 3, y + 6);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   if (alertas.length === 0) {

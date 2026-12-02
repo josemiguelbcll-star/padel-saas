@@ -18,6 +18,7 @@ import { EERRHeroKpis } from './EERRHeroKpis';
 import { EERRChartsRow } from './EERRChartsRow';
 import { EERRTable, type DrillKey } from './EERRTable';
 import { DrillDownPanel } from './DrillDownPanel';
+import { RetirosSection } from './RetirosSection';
 
 const mesFmt = new Intl.DateTimeFormat('es-AR', {
   month: 'long',
@@ -250,6 +251,11 @@ export function FinanzasPage() {
       addConceptRow('− Otros', -actual.gastos_otros, anterior ? -anterior.gastos_otros : null, false, false, true);
 
       addConceptRow('RESULTADO NETO (ANTES DE IMPUESTOS)', actual.resultado_neto, anterior?.resultado_neto ?? null, true);
+
+      // 0187: líneas post-resultado-neto
+      addConceptRow('  Otros ingresos (caja)', actual.otros_ingresos_arqueo ?? 0, anterior ? (anterior.otros_ingresos_arqueo ?? 0) : null, false, false, true);
+      addConceptRow('− Retiros del dueño', -(actual.retiros_total ?? 0), anterior ? -(anterior.retiros_total ?? 0) : null, false, false, true);
+      addConceptRow('= RESULTADO FINAL DEL CLUB', actual.resultado_final ?? actual.resultado_neto, anterior ? (anterior.resultado_final ?? anterior.resultado_neto) : null, true);
 
       autoTable(doc, {
         startY: currentY,
@@ -591,6 +597,9 @@ export function FinanzasPage() {
             anterior={queryAnterior.data ?? null}
             onDrill={(k) => setDrillKey(k)}
           />
+
+          {/* ── Retiros del dueño (0187) ────────────────────────────── */}
+          <RetirosSection />
         </>
       )}
 
