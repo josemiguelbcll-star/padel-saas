@@ -1,6 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Gift, Plus, Search, Trash2 } from 'lucide-react';
+import { Gift, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
@@ -10,8 +18,11 @@ import { useUsuariosClub } from '@/features/configuracion/hooks/useUsuariosClub'
 import type { ProductoConStock } from '@/types/database';
 import { useInventarioProductos } from './hooks/useInventarioProductos';
 import {
+  useActualizarCortesia,
   useCortesias,
+  useEliminarCortesia,
   useRegistrarCortesia,
+  type CortesiaConItems,
   type CortesiaItemInput,
 } from './hooks/useCortesias';
 
@@ -48,14 +59,22 @@ export function CortesiasTab() {
 
   const { data: productos, isLoading: cargandoProductos } =
     useInventarioProductos();
-  const { data: cortesias, isLoading: cargandoCortesias } = useCortesias();
+  const {
+    data: cortesias,
+    isLoading: cargandoCortesias,
+    error: errorCortesias,
+  } = useCortesias();
   const { data: usuarios } = useUsuariosClub();
   const registrar = useRegistrarCortesia();
+  const actualizar = useActualizarCortesia();
+  const eliminar = useEliminarCortesia();
 
   const [busqueda, setBusqueda] = useState('');
   const [carrito, setCarrito] = useState<ItemCarrito[]>([]);
   const [entregadoPor, setEntregadoPor] = useState('');
   const [observaciones, setObservaciones] = useState('');
+  const [editando, setEditando] = useState<CortesiaConItems | null>(null);
+  const [aEliminar, setAEliminar] = useState<CortesiaConItems | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
 
@@ -138,7 +157,33 @@ export function CortesiasTab() {
     setBusqueda('');
     setEntregadoPor('');
     setObservaciones('');
+    setEditando(null);
     setError(null);
+  }
+
+  function iniciarEdicion(c: CortesiaConItems) {
+    setError(null);
+    setExito(null);
+    setBusqueda('');
+    // Precargar el formulario con los items de la cortesía. Si el
+    // producto ya no está en el catálogo activo, igual lo mostramos con
+    // los datos del snapshot de la cortesía.
+    const items: ItemCarrito[] = c.items.map((i) => {
+      const prod = productosActivos.find((p) => p.id === i.producto_id) ??
+        (productos ?? []).find((p) => p.id === i.producto_id);
+      const producto: ProductoConStock = prod ?? ({
+        id: i.producto_id,
+        nombre: i.producto_nombre,
+        costo: i.costo_unitario,
+        stock_actual: i.cantidad,
+        activo: true,
+      } as unknown as ProductoConStock);
+      return { producto_id: i.producto_id, cantidad: i.cantidad, producto };
+    });
+    setCarrito(items);
+    setEntregadoPor(c.entregado_por);
+    setObservaciones(c.observaciones ?? '');
+    setEditando(c);
   }
 
   async function confirmar() {
@@ -154,21 +199,47 @@ export function CortesiasTab() {
       setError('Indicá quién entrega la cortesía.');
       return;
     }
+    const payload = {
+      items: items.map((i) => ({
+        producto_id: i.producto_id,
+        cantidad: i.cantidad,
+      })),
+      entregado_por: quien,
+      observaciones: observaciones.trim() || null,
+    };
     try {
-      const creada = await registrar.mutateAsync({
-        items: items.map((i) => ({
-          producto_id: i.producto_id,
-          cantidad: i.cantidad,
-        })),
-        entregado_por: quien,
-        observaciones: observaciones.trim() || null,
-      });
-      setExito(
-        `Cortesía registrada: ${items.reduce((s, i) => s + i.cantidad, 0)} u. · ${currencyFmt.format(creada.costo_total)}`,
-      );
+      if (editando) {
+        const actualizada = await actualizar.mutateAsync({
+          cortesia_id: editando.id,
+          ...payload,
+        });
+        setExito(
+          `Cortesía actualizada: ${items.reduce((s, i) => s + i.cantidad, 0)} u. · ${currencyFmt.format(actualizada.costo_total)}`,
+        );
+      } else {
+        const creada = await registrar.mutateAsync(payload);
+        setExito(
+          `Cortesía registrada: ${items.reduce((s, i) => s + i.cantidad, 0)} u. · ${currencyFmt.format(creada.costo_total)}`,
+        );
+      }
       resetForm();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos registrar la cortesía.');
+    }
+  }
+
+  async function confirmarEliminar() {
+    if (!aEliminar) return;
+    setError(null);
+    try {
+      await eliminar.mutateAsync(aEliminar.id);
+      setExito(
+        `Cortesía de ${aEliminar.entregado_por} eliminada — el stock fue restaurado.`,
+      );
+      setAEliminar(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No pudimos eliminar la cortesía.');
+      setAEliminar(null);
     }
   }
 
@@ -177,11 +248,21 @@ export function CortesiasTab() {
       {canEdit && (
         <section className="rounded-lg border border-border bg-card p-4 space-y-4">
           <div>
-            <h2 className="text-sm font-semibold text-foreground">Nueva cortesía</h2>
+            <h2 className="text-sm font-semibold text-foreground">
+              {editando ? 'Editar cortesía' : 'Nueva cortesía'}
+            </h2>
             <p className="text-xs text-muted-foreground">
-              Entregá productos sin cargo. Se descuenta el stock y queda registrado
-              quién la entregó y cuánto costó.
+              {editando
+                ? 'Modificá los productos o datos — el stock se reajusta solo.'
+                : 'Entregá productos sin cargo. Se descuenta el stock y queda registrado quién la entregó y cuánto costó.'}
             </p>
+            {editando && (
+              <p className="mt-1 text-xs text-amber-600">
+                Editando cortesía del{' '}
+                {fechaHoraFmt.format(new Date(editando.fecha))} —{' '}
+                {editando.entregado_por}
+              </p>
+            )}
           </div>
 
           {/* Buscador de productos */}
@@ -335,11 +416,19 @@ export function CortesiasTab() {
               <Button
                 type="button"
                 onClick={confirmar}
-                disabled={registrar.isPending || carrito.length === 0}
+                disabled={
+                  registrar.isPending ||
+                  actualizar.isPending ||
+                  carrito.length === 0
+                }
                 className="gap-1.5"
               >
                 <Plus className="h-4 w-4" />
-                {registrar.isPending ? 'Registrando…' : 'Registrar cortesía'}
+                {registrar.isPending || actualizar.isPending
+                  ? 'Guardando…'
+                  : editando
+                    ? 'Guardar cambios'
+                    : 'Registrar cortesía'}
               </Button>
             </div>
           </div>
@@ -358,6 +447,10 @@ export function CortesiasTab() {
         <h2 className="text-sm font-semibold text-foreground">Historial de cortesías</h2>
         {cargandoCortesias ? (
           <p className="text-sm text-muted-foreground">Cargando…</p>
+        ) : errorCortesias ? (
+          <p role="alert" className="text-sm text-destructive">
+            No pudimos cargar el historial: {errorCortesias.message}
+          </p>
         ) : !cortesias || cortesias.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border py-10 text-center">
             <Gift className="h-6 w-6 text-muted-foreground" />
@@ -380,9 +473,37 @@ export function CortesiasTab() {
                       {c.usuario_nombre ? ` · registró ${c.usuario_nombre}` : ''}
                     </span>
                   </div>
-                  <span className="font-semibold">
-                    {currencyFmt.format(c.costo_total)}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold">
+                      {currencyFmt.format(c.costo_total)}
+                    </span>
+                    {canEdit && (
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={() => iniciarEdicion(c)}
+                          aria-label={`Editar cortesía de ${c.entregado_por}`}
+                          title="Editar"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-destructive"
+                          onClick={() => setAEliminar(c)}
+                          aria-label={`Eliminar cortesía de ${c.entregado_por}`}
+                          title="Eliminar"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {c.items
@@ -399,6 +520,50 @@ export function CortesiasTab() {
           </ul>
         )}
       </section>
+
+      <Dialog
+        open={aEliminar !== null}
+        onOpenChange={(open) => {
+          if (!open && !eliminar.isPending) setAEliminar(null);
+        }}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Eliminar cortesía</DialogTitle>
+            <DialogDescription>
+              ¿Seguro que querés eliminar la cortesía de{' '}
+              {aEliminar?.entregado_por ?? ''}?
+              {aEliminar &&
+                ` (${aEliminar.items.map((i) => `${i.cantidad}× ${i.producto_nombre}`).join(', ')})`}
+              {' '}Se restaurará el stock de los productos. Esta acción no se
+              puede deshacer.
+            </DialogDescription>
+          </DialogHeader>
+          {error && (
+            <p className="text-sm text-destructive" role="alert">
+              {error}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setAEliminar(null)}
+              disabled={eliminar.isPending}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => void confirmarEliminar()}
+              disabled={eliminar.isPending}
+            >
+              {eliminar.isPending ? 'Eliminando…' : 'Eliminar'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
