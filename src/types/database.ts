@@ -1050,7 +1050,8 @@ export type FuenteMovimientoStock =
   | 'consumo_clase'
   | 'reposicion_consumo_clase'
   | 'mesa_consumo'
-  | 'reposicion_mesa_consumo';
+  | 'reposicion_mesa_consumo'
+  | 'cortesia';
 
 export interface Producto {
   id: number;

@@ -251,6 +251,55 @@ function generarHtmlEmail(reserva: ReservaConDetalle): string {
       display: inline-block;
       box-shadow: 0 2px 4px rgba(16, 185, 129, 0.2);
     }
+    .voucher {
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 20px 24px;
+      margin-bottom: 30px;
+      background-color: #ffffff;
+    }
+    .voucher-head {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: #64748b;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    .voucher-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 14px;
+      padding: 6px 0;
+      border-bottom: 1px dotted #e2e8f0;
+    }
+    .voucher-row:last-of-type {
+      border-bottom: none;
+    }
+    .voucher-label {
+      color: #64748b;
+    }
+    .voucher-value {
+      font-weight: 700;
+      color: #0f172a;
+      text-align: right;
+    }
+    .voucher-num {
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 18px;
+      letter-spacing: 1px;
+      color: #059669;
+    }
+    .voucher-note {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dotted #e2e8f0;
+      font-size: 12px;
+      color: #64748b;
+      text-align: center;
+      font-style: italic;
+    }
   </style>
 </head>
 <body>
@@ -301,6 +350,37 @@ function generarHtmlEmail(reserva: ReservaConDetalle): string {
           <div class="payment-row total">
             <span>Resto a pagar en el club:</span>
             <span>${restanPagarStr}</span>
+          </div>
+        </div>
+
+        <div class="voucher">
+          <div class="voucher-head">COMPROBANTE DE TURNO</div>
+          <div class="voucher-row">
+            <span class="voucher-label">Reserva N°</span>
+            <span class="voucher-value voucher-num">#${String(reserva.id).padStart(6, '0')}</span>
+          </div>
+          <div class="voucher-row">
+            <span class="voucher-label">Club</span>
+            <span class="voucher-value">${clubNombre}</span>
+          </div>
+          <div class="voucher-row">
+            <span class="voucher-label">Cancha</span>
+            <span class="voucher-value">${canchaNombre}</span>
+          </div>
+          <div class="voucher-row">
+            <span class="voucher-label">Fecha</span>
+            <span class="voucher-value">${fechaAmigable}</span>
+          </div>
+          <div class="voucher-row">
+            <span class="voucher-label">Horario</span>
+            <span class="voucher-value">${horaInicio} a ${horaFin} hs</span>
+          </div>
+          <div class="voucher-row">
+            <span class="voucher-label">Estado</span>
+            <span class="voucher-value">${estadoTexto}</span>
+          </div>
+          <div class="voucher-note">
+            Presentá este correo en recepción el día del turno para identificar tu reserva.
           </div>
         </div>
 
