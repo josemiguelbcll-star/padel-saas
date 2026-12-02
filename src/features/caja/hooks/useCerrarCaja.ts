@@ -14,9 +14,9 @@ export interface CerrarCajaInput {
   turnoCajaId: number;
   efectivoContado: number;
   observaciones?: string;
-  /** Solo si hay sobrante: 'dejar_en_caja' | 'retirado'. */
+  /** Sobrante: 'dejar_en_caja' | 'retirado'. */
   diferenciaAccion?: 'dejar_en_caja' | 'retirado' | null;
-  /** Cuenta destino del sobrante cuando accion='retirado'. */
+  /** Sobrante retirado → cuenta destino. Faltante → cuenta a la que fue la plata (0187). */
   diferenciaCuentaId?: number | null;
   /** Motivo de la diferencia (obligatorio si hay sobrante o faltante). */
   diferenciaMotivo?: string | null;

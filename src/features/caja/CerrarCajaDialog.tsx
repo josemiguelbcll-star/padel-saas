@@ -157,9 +157,7 @@ export function CerrarCajaDialog({
         diferenciaAccion:
           hayDiferencia && esSobrante && difAccion !== '' ? difAccion : null,
         diferenciaCuentaId:
-          hayDiferencia && esSobrante && difAccion === 'retirado'
-            ? difCuentaId
-            : null,
+          hayDiferencia && difCuentaId !== null ? difCuentaId : null,
         diferenciaMotivo:
           hayDiferencia && difMotivo.trim() !== '' ? difMotivo.trim() : null,
       });
@@ -234,8 +232,8 @@ export function CerrarCajaDialog({
                 <>
                   <p className="text-xs font-medium text-foreground">
                     Sobrante de {currencyFmt.format(diferenciaPreview)} — se
-                    registra como <strong>otro ingreso</strong> (Sobrante de
-                    arqueo) en el estado de resultados.
+                    registra como <strong>otro ingreso</strong> y aparece como
+                    «Otros ingresos (caja)» en el estado de resultados.
                   </p>
                   <div className="space-y-1.5">
                     <Label className="text-xs">¿Qué pasó con el sobrante?</Label>
@@ -299,16 +297,61 @@ export function CerrarCajaDialog({
                   )}
                 </>
               ) : (
-                <p className="text-xs font-medium text-foreground">
-                  Faltante de {currencyFmt.format(Math.abs(diferenciaPreview))}{' '}
-                  — se descuenta de la caja (no impacta el estado de
-                  resultados).
-                </p>
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-foreground">
+                    Faltante de {currencyFmt.format(Math.abs(diferenciaPreview))}.
+                  </p>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="dif-cuenta-faltante" className="text-xs">
+                      ¿A qué cuenta fue esa plata?{' '}
+                      <span className="font-normal text-muted-foreground">
+                        (opcional)
+                      </span>
+                    </Label>
+                    <select
+                      id="dif-cuenta-faltante"
+                      value={difCuentaId ?? ''}
+                      onChange={(e) =>
+                        setDifCuentaId(
+                          e.target.value === '' ? null : Number(e.target.value),
+                        )
+                      }
+                      disabled={pending}
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <option value="">
+                        No sé / se perdió — descontar de caja
+                      </option>
+                      {cuentasNoCaja.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.nombre}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[11px] text-muted-foreground">
+                      Si elegís una cuenta se registra una transferencia
+                      caja → esa cuenta. Si no, se descuenta de la caja como
+                      pérdida.
+                    </p>
+                  </div>
+                </div>
               )}
               <div className="space-y-1">
-                <Label htmlFor="dif-motivo" className="text-xs">
-                  Motivo de la diferencia <span className="text-destructive">*</span>
-                </Label>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="dif-motivo" className="text-xs">
+                    Motivo de la diferencia <span className="text-destructive">*</span>
+                  </Label>
+                  {esSobrante && (
+                    <button
+                      type="button"
+                      onClick={() => setDifMotivo('Redondeo')}
+                      disabled={pending}
+                      className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                    >
+                      Usar «Redondeo»
+                    </button>
+                  )}
+                </div>
                 <Input
                   id="dif-motivo"
                   value={difMotivo}

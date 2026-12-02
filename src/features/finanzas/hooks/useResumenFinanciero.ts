@@ -73,6 +73,16 @@ export interface ResumenFinanciero {
   gastos_total: number;
   /** Resultado = ingresos − costos − gastos. */
   resultado_neto: number;
+  /**
+   * Sobrantes de arqueo de caja del período (0187). Línea propia del EERR
+   * debajo del Resultado neto — NO suma a financial_income ni a
+   * resultado_neto.
+   */
+  otros_ingresos_arqueo: number;
+  /** Retiros del dueño del período (0187) — restan post-resultado-neto. */
+  retiros_total: number;
+  /** resultado_neto + otros_ingresos_arqueo − retiros_total. */
+  resultado_final: number;
   financial_income: number;
   financial_expenses: number;
   net_financial_result: number;
