@@ -78,6 +78,12 @@ export function useCortesias(): UseQueryResult<CortesiaConItems[], Error> {
   });
 }
 
+interface CortesiaInput {
+  items: CortesiaItemInput[];
+  entregado_por: string;
+  observaciones?: string | null;
+}
+
 /**
  * Registra una cortesía vía fn_registrar_cortesia (0185): descuenta
  * stock con fuente='cortesia' y guarda el costo snapshot, atómico.
@@ -85,14 +91,10 @@ export function useCortesias(): UseQueryResult<CortesiaConItems[], Error> {
 export function useRegistrarCortesia(): UseMutationResult<
   Cortesia,
   Error,
-  { items: CortesiaItemInput[]; entregado_por: string; observaciones?: string | null }
+  CortesiaInput
 > {
   const queryClient = useQueryClient();
-  return useMutation<
-    Cortesia,
-    Error,
-    { items: CortesiaItemInput[]; entregado_por: string; observaciones?: string | null }
-  >({
+  return useMutation<Cortesia, Error, CortesiaInput>({
     mutationFn: async (input) => {
       const { data, error } = await supabase.rpc('fn_registrar_cortesia', {
         p_items: input.items,
@@ -105,6 +107,58 @@ export function useRegistrarCortesia(): UseMutationResult<
     },
     onSuccess: () => {
       // El árbol 'inventario' cubre productos (stock), movimientos y cortesías.
+      void queryClient.invalidateQueries({ queryKey: ['inventario'] });
+    },
+  });
+}
+
+/**
+ * Edita una cortesía vía fn_actualizar_cortesia (0186): restaura el
+ * stock de los items viejos y descuenta los nuevos, atómico.
+ */
+export function useActualizarCortesia(): UseMutationResult<
+  Cortesia,
+  Error,
+  CortesiaInput & { cortesia_id: number }
+> {
+  const queryClient = useQueryClient();
+  return useMutation<Cortesia, Error, CortesiaInput & { cortesia_id: number }>({
+    mutationFn: async (input) => {
+      const { data, error } = await supabase.rpc('fn_actualizar_cortesia', {
+        p_cortesia_id: input.cortesia_id,
+        p_items: input.items,
+        p_entregado_por: input.entregado_por,
+        p_observaciones: input.observaciones ?? null,
+      });
+      if (error) throw new Error(mapPostgrestError(error));
+      if (!data) throw new Error('La cortesía se actualizó pero no recibimos los datos.');
+      return data as Cortesia;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['inventario'] });
+    },
+  });
+}
+
+/**
+ * Elimina una cortesía vía fn_eliminar_cortesia (0186): borra sus
+ * movimientos de stock (restaurando inventario) y el registro.
+ */
+export function useEliminarCortesia(): UseMutationResult<
+  null,
+  Error,
+  number
+> {
+  const queryClient = useQueryClient();
+  return useMutation<null, Error, number>({
+    mutationFn: async (cortesiaId) => {
+      const { error } = await supabase.rpc('fn_eliminar_cortesia', {
+        p_cortesia_id: cortesiaId,
+      });
+      if (error) throw new Error(mapPostgrestError(error));
+      return null;
+    },
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['inventario'] });
     },
   });

@@ -57,7 +57,9 @@ CREATE TABLE cortesias (
   entregado_por VARCHAR(120) NOT NULL,
   observaciones TEXT,
   -- Quién la registró en el sistema (usuario del club).
-  usuario_id UUID REFERENCES auth.users(id),
+  -- REFERENCES usuarios(id) — convención del proyecto: usuarios.id es el
+  -- auth.uid() y así PostgREST resuelve el embed usuarios:usuario_id.
+  usuario_id UUID REFERENCES usuarios(id),
   -- Suma de (cantidad × costo_unitario) de los items. NULL-safe: los items
   -- sin costo cargado aportan 0 y el frontend avisa que el total es parcial.
   costo_total NUMERIC(12,2) NOT NULL DEFAULT 0,
