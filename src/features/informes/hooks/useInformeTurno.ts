@@ -89,12 +89,19 @@ export function useInformeTurno(
         (usuarioRaw as { email?: string | null } | null)?.email ||
         'Usuario';
 
-      // ── 3. Cobros del responsable (todos los medios) ─────────────
+      // ── 3. Cobros DE LA JORNADA (atribución por arqueo) ──────────
+      // turno_caja_id = este turno (cajón) OR sin turno + fecha_hora en
+      // la ventana (otros medios cobrados durante el turno). Las
+      // jornadas no se solapan → cada cobro cae en una sola.
       const raw = await fetchCobrosInforme({
         desdeISO: ventanaDesde,
         hastaISO: ventanaHasta,
-        usuarioId: responsableId,
-        turnoCajaId,
+        usuarioId: null,
+        turnoAtribucion: {
+          turnoCajaId: turnoCajaId,
+          desdeISO: ventanaDesde,
+          hastaISO: ventanaHasta,
+        },
       });
       const { cobros, pagosReserva, cobrosClase } = raw;
 
@@ -105,59 +112,138 @@ export function useInformeTurno(
         ventaIds: raw.ventaIds,
       });
 
-      // ── 5. Arqueo de la caja (todo el cajón — en por_dia es
-      //    compartido, no solo lo del responsable) ──────────────────
-      const [efPagosRes, efClasesRes, efVpRes, movsRes] = await Promise.all([
+      // ── 5. Arqueo de la caja — paridad con fn_cerrar_caja (0183) ──
+      // Mismas fuentes; el filtro por cuenta es_caja_fisica se aplica
+      // client-side (los volúmenes por turno son chicos).
+      const { data: cuentasCajaRaw, error: cuentasErr } = await supabase
+        .from('cuentas')
+        .select('id')
+        .eq('club_id', club.id)
+        .eq('es_caja_fisica', true)
+        .eq('activa', true);
+      if (cuentasErr) throw new Error(mapPostgrestError(cuentasErr));
+      const cajaIdSet = new Set(
+        ((cuentasCajaRaw ?? []) as Array<{ id: number }>).map((c) => c.id),
+      );
+      const enCaja = (cuentaId: number | null) =>
+        cuentaId !== null && cajaIdSet.has(cuentaId);
+
+      const [
+        efPagosRes,
+        efClasesRes,
+        efVpRes,
+        movsRes,
+        oiRes,
+        gasRes,
+        gcRes,
+        transRes,
+      ] = await Promise.all([
         supabase
           .from('reserva_pagos')
-          .select('monto, tipo')
-          .eq('turno_caja_id', turnoCajaId)
-          .eq('medio_pago', 'efectivo'),
+          .select('monto, tipo, cuenta_id')
+          .eq('turno_caja_id', turnoCajaId),
         supabase
           .from('clase_cobros')
-          .select('monto')
-          .eq('turno_caja_id', turnoCajaId)
-          .eq('medio_pago', 'efectivo'),
+          .select('monto, cuenta_id')
+          .eq('turno_caja_id', turnoCajaId),
         supabase
           .from('venta_pagos')
-          .select('monto')
-          .eq('turno_caja_id', turnoCajaId)
-          .eq('medio_pago', 'efectivo'),
+          .select('monto, cuenta_id')
+          .eq('turno_caja_id', turnoCajaId),
         supabase
           .from('caja_movimientos_manuales')
           .select('tipo, monto')
           .eq('turno_caja_id', turnoCajaId),
+        supabase
+          .from('otros_ingresos')
+          .select('monto, cuenta_id')
+          .eq('turno_caja_id', turnoCajaId)
+          .eq('activo', true),
+        supabase
+          .from('gastos')
+          .select('monto, cuenta_id')
+          .eq('turno_caja_id', turnoCajaId)
+          .eq('activo', true),
+        supabase
+          .from('gasto_cuotas')
+          .select('monto, cuenta_id')
+          .eq('turno_caja_id', turnoCajaId),
+        supabase
+          .from('transferencias')
+          .select('monto, cuenta_origen_id, cuenta_destino_id')
+          .eq('turno_caja_id', turnoCajaId),
       ]);
-      for (const r of [efPagosRes, efClasesRes, efVpRes, movsRes]) {
+      for (const r of [
+        efPagosRes,
+        efClasesRes,
+        efVpRes,
+        movsRes,
+        oiRes,
+        gasRes,
+        gcRes,
+        transRes,
+      ]) {
         if (r.error) throw new Error(mapPostgrestError(r.error));
       }
 
       // Fallback venta_pagos → ventas (mismo criterio que useResumenCajaAbierta).
-      let ventaPagosEfectivo: Array<{ monto: number }> = [];
-      if (!efVpRes.error && efVpRes.data) {
-        ventaPagosEfectivo = (efVpRes.data as Array<{ monto: number }>).map(
-          (v) => ({ monto: Number(v.monto) }),
-        );
+      const filasVentas =
+        efVpRes.data !== null && efVpRes.data !== undefined
+          ? ((efVpRes.data as Array<{
+              monto: number;
+              cuenta_id: number | null;
+            }>).filter((v) => enCaja(v.cuenta_id)))
+          : null;
+      let ventaPagosEfectivo: Array<{ monto: number }>;
+      if (filasVentas !== null) {
+        ventaPagosEfectivo = filasVentas.map((v) => ({ monto: Number(v.monto) }));
       } else {
         const { data: vRes2 } = await supabase
           .from('ventas')
-          .select('monto_total')
-          .eq('turno_caja_id', turnoCajaId)
-          .eq('medio_pago', 'efectivo');
+          .select('monto_total, cuenta_id')
+          .eq('turno_caja_id', turnoCajaId);
         ventaPagosEfectivo = (
-          (vRes2 ?? []) as Array<{ monto_total: number }>
+          ((vRes2 ?? []) as Array<{
+            monto_total: number;
+            cuenta_id: number | null;
+          }>).filter((v) => enCaja(v.cuenta_id))
         ).map((v) => ({ monto: Number(v.monto_total) }));
       }
 
+      const suma = (rows: Array<{ monto: number }> | null) =>
+        (rows ?? []).reduce((acc, r) => acc + Number(r.monto), 0);
+
+      // Transferencias netas sobre la caja física (misma lógica que
+      // fn_cerrar_caja: entra lo que llega A caja, sale lo que sale DE caja).
+      const transferenciasNeto = (
+        (transRes.data ?? []) as Array<{
+          monto: number;
+          cuenta_origen_id: number | null;
+          cuenta_destino_id: number | null;
+        }>
+      ).reduce(
+        (acc, t) =>
+          acc +
+          (enCaja(t.cuenta_destino_id) ? Number(t.monto) : 0) -
+          (enCaja(t.cuenta_origen_id) ? Number(t.monto) : 0),
+        0,
+      );
+
       const arqueo = calcularArqueoTurno({
         montoApertura: Number(turno.monto_apertura),
-        pagosEfectivo: (efPagosRes.data ?? []) as Array<{
-          monto: number;
-          tipo: string;
-        }>,
-        cobrosClaseEfectivo: (efClasesRes.data ?? []) as Array<{
-          monto: number;
-        }>,
+        pagosEfectivo: (
+          (efPagosRes.data ?? []) as Array<{
+            monto: number;
+            tipo: string;
+            cuenta_id: number | null;
+          }>
+        ).filter((p) => enCaja(p.cuenta_id)),
+        cobrosClaseEfectivo: (
+          (efClasesRes.data ?? []) as Array<{
+            monto: number;
+            cuenta_id: number | null;
+          }>
+        ).filter((c) => enCaja(c.cuenta_id)),
         ventaPagosEfectivo,
         manuales: (movsRes.data ?? []) as Array<{
           tipo:
@@ -167,6 +253,25 @@ export function useInformeTurno(
             | 'ajuste_negativo';
           monto: number;
         }>,
+        otrosIngresos: suma(
+          ((oiRes.data ?? []) as Array<{
+            monto: number;
+            cuenta_id: number | null;
+          }>).filter((r) => enCaja(r.cuenta_id)),
+        ),
+        gastos: suma(
+          ((gasRes.data ?? []) as Array<{
+            monto: number;
+            cuenta_id: number | null;
+          }>).filter((r) => enCaja(r.cuenta_id)),
+        ),
+        cuotas: suma(
+          ((gcRes.data ?? []) as Array<{
+            monto: number;
+            cuenta_id: number | null;
+          }>).filter((r) => enCaja(r.cuenta_id)),
+        ),
+        transferenciasNeto,
         efectivoContado:
           turno.efectivo_contado === null
             ? null

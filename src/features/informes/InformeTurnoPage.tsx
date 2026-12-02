@@ -52,7 +52,18 @@ export function InformeTurnoPage() {
 
   const turnosQuery = useTurnosCajaHistorial();
   const turnos = turnosQuery.data ?? [];
-  const jornadasDelDia = turnos.filter((t) => t.fecha_jornada === fecha);
+  // Jornada del día = fecha_jornada = fecha, MÁS la caja que sigue
+  // abierta aunque se haya abierto otro día (su fecha_jornada queda
+  // en el día de apertura pero sigue siendo LA caja vigente).
+  const finDelDiaMs = new Date(`${fecha}T23:59:59`).getTime();
+  const jornadasDelDia = turnos.filter(
+    (t) =>
+      t.fecha_jornada === fecha ||
+      (t.cerrada_en == null &&
+        new Date(t.abierta_en).getTime() <= finDelDiaMs),
+  );
+  const sinJornadas =
+    !turnosQuery.isLoading && jornadasDelDia.length === 0;
   const turnoSelId =
     jornadasDelDia.some((t) => t.id === turnoId)
       ? turnoId
@@ -146,9 +157,10 @@ export function InformeTurnoPage() {
             )}
           </div>
 
-          {modo === 'turno' && !turnosQuery.isLoading && jornadasDelDia.length === 0 && (
+          {sinJornadas && (
             <p className="rounded-lg border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
-              No hay jornadas de caja para ese día. Elegí otra fecha.
+              No hubo jornadas de caja ese día — el informe de caja se arma
+              desde los arqueos. Elegí otra fecha.
             </p>
           )}
 
@@ -223,7 +235,7 @@ export function InformeTurnoPage() {
           {error.message}
         </p>
       )}
-      {informe && !cargando && (
+      {informe && !cargando && !sinJornadas && (
         <InformeDiarioView informe={informe} nombreClub={club?.nombre ?? ''} />
       )}
     </div>

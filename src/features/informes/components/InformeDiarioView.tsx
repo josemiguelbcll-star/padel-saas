@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import type { InformeDiarioData } from '../hooks/useInformeDia';
 import {
   generarAlertas,
+  type AlertaInforme,
   type CeldaOcupacion,
 } from '../utils/informeDiario';
 import { useProductosParaReponer } from '@/features/dashboard/hooks/useProductosParaReponer';
@@ -58,6 +59,35 @@ export function InformeDiarioView({
   }, [resumenMes.data]);
 
   const alertas = useMemo(() => {
+    // Informe de caja (Σ arqueos): solo alertas de arqueo — nada devengado.
+    if (informe.soloArqueos) {
+      const list: AlertaInforme[] = [];
+      const jornadasAbiertas = informe.jornadas.filter(
+        (j) => !j.turno.cerrada_en,
+      ).length;
+      const conDif = informe.jornadas.filter(
+        (j) => j.arqueo.diferencia !== null && j.arqueo.diferencia !== 0,
+      );
+      if (conDif.length > 0) {
+        const total = conDif.reduce(
+          (a, j) => a + Math.abs(j.arqueo.diferencia ?? 0),
+          0,
+        );
+        list.push({
+          severidad: 'rojo',
+          texto: `Diferencia de arqueo en ${conDif.length} jornada(s): ${fmtMoney(total)}.`,
+          destino: 'sec-caja',
+        });
+      }
+      if (jornadasAbiertas > 0) {
+        list.push({
+          severidad: 'ambar',
+          texto: `${jornadasAbiertas} jornada(s) de caja siguen abiertas.`,
+          destino: 'sec-caja',
+        });
+      }
+      return list;
+    }
     const base = generarAlertas({
       fugas: informe.fugas,
       jornadasAbiertas: informe.jornadas.filter((j) => !j.turno.cerrada_en)
@@ -88,8 +118,8 @@ export function InformeDiarioView({
 
       <div className="mt-6 space-y-5">
         <KpiStrip informe={informe} />
-        <SeccionActividad informe={informe} />
-        <SeccionClasesProfesor informe={informe} />
+        {!informe.soloArqueos && <SeccionActividad informe={informe} />}
+        {!informe.soloArqueos && <SeccionClasesProfesor informe={informe} />}
 
         <div className="grid gap-4 xl:grid-cols-2">
           <SeccionCaja informe={informe} />
@@ -98,18 +128,22 @@ export function InformeDiarioView({
 
         <SeccionMapa informe={informe} />
 
-        <div className="grid gap-4 xl:grid-cols-2">
-          <SeccionFugas informe={informe} />
-          <SeccionBuffet
-            informe={informe}
-            reponer={reponer.productos ?? []}
-          />
-        </div>
+        {!informe.soloArqueos && (
+          <>
+            <div className="grid gap-4 xl:grid-cols-2">
+              <SeccionFugas informe={informe} />
+              <SeccionBuffet
+                informe={informe}
+                reponer={reponer.productos ?? []}
+              />
+            </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
-          <SeccionMes informe={informe} />
-          <SeccionManana informe={informe} />
-        </div>
+            <div className="grid gap-4 xl:grid-cols-2">
+              <SeccionMes informe={informe} />
+              <SeccionManana informe={informe} />
+            </div>
+          </>
+        )}
 
         <SeccionAlertas alertas={alertas} />
       </div>
@@ -126,14 +160,23 @@ function HeaderInforme({
   nombreClub: string;
   alertasCount: number;
 }) {
+  const solo = informe.soloArqueos === true;
   const fecha = new Date(`${informe.fecha}T12:00:00`);
-  const titulo = `Cierre del ${fecha.toLocaleDateString('es-AR', {
-    weekday: 'long',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    timeZone: AR_TZ,
-  })}`;
+  const titulo = solo
+    ? `Arqueo del ${fecha.toLocaleDateString('es-AR', {
+        weekday: 'long',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        timeZone: AR_TZ,
+      })}`
+    : `Cierre del ${fecha.toLocaleDateString('es-AR', {
+        weekday: 'long',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        timeZone: AR_TZ,
+      })}`;
   const semanaAnt = new Date(fecha);
   semanaAnt.setDate(semanaAnt.getDate() - 7);
   const generado = new Date();
@@ -148,7 +191,7 @@ function HeaderInforme({
           className="text-[10px] font-semibold uppercase tracking-[0.18em]"
           style={{ color: 'hsl(var(--inf-muted))' }}
         >
-          Informe diario del dueño
+          {solo ? 'Informe de caja' : 'Informe diario del dueño'}
           {nombreClub ? ` · ${nombreClub}` : ''}
         </p>
         <h2 className="mt-1 text-[1.65rem] font-extrabold capitalize leading-tight tracking-tight sm:text-3xl">
@@ -158,19 +201,31 @@ function HeaderInforme({
           Generado {generado.toLocaleDateString('es-AR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: AR_TZ })}
           {' · '}
           {generado.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: AR_TZ })} h
-          {' · '}
-          {ctx.canchasActivas} canchas
-          {' · '}
-          horario {apertura}–{cierre} h
-          {' · '}
-          Comparación: mismo día de la semana anterior (
-          {semanaAnt.toLocaleDateString('es-AR', {
-            weekday: 'short',
-            day: '2-digit',
-            month: '2-digit',
-            timeZone: AR_TZ,
-          })}
-          )
+          {solo ? (
+            <>
+              {' · '}
+              {informe.jornadas.length} jornada
+              {informe.jornadas.length === 1 ? '' : 's'} de caja
+              {' · '}
+              {ctx.canchasActivas} canchas
+            </>
+          ) : (
+            <>
+              {' · '}
+              {ctx.canchasActivas} canchas
+              {' · '}
+              horario {apertura}–{cierre} h
+              {' · '}
+              Comparación: mismo día de la semana anterior (
+              {semanaAnt.toLocaleDateString('es-AR', {
+                weekday: 'short',
+                day: '2-digit',
+                month: '2-digit',
+                timeZone: AR_TZ,
+              })}
+              )
+            </>
+          )}
         </p>
       </div>
       {alertasCount > 0 && (
@@ -225,6 +280,66 @@ function Card({
 function KpiStrip({ informe }: { informe: InformeDiarioData }) {
   const ocupHoras = Math.round(informe.ocupacion.minutosOcupados / 60);
   const dispHoras = Math.round(informe.ocupacion.minutosDisponibles / 60);
+
+  if (informe.soloArqueos) {
+    const jornadas = informe.jornadas.length;
+    const arqueadas = informe.jornadas.filter(
+      (j) => j.arqueo.contado !== null,
+    ).length;
+    const difTotal = informe.jornadas.reduce(
+      (acc, j) => acc + (j.arqueo.diferencia ?? 0),
+      0,
+    );
+    return (
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <Card id="sec-facturacion">
+          <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'hsl(var(--inf-muted))' }}>
+            Cobrado del día (Σ arqueos)
+          </p>
+          <p className="mt-2 text-[1.7rem] font-extrabold tabular-nums leading-none">
+            {fmtMoney(informe.porMedio.total)}
+          </p>
+          <p className="mt-2 text-[11px]" style={{ color: 'hsl(var(--inf-muted))' }}>
+            {informe.porMedio.items.length} medio
+            {informe.porMedio.items.length === 1 ? '' : 's'} de cobro
+          </p>
+        </Card>
+
+        <Card>
+          <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'hsl(var(--inf-muted))' }}>
+            Jornadas de caja
+          </p>
+          <p className="mt-2 text-[1.7rem] font-extrabold tabular-nums leading-none">
+            {jornadas}
+          </p>
+          <p className="mt-2 text-[11px]" style={{ color: 'hsl(var(--inf-muted))' }}>
+            {arqueadas} arqueada{arqueadas === 1 ? '' : 's'}
+            {difTotal !== 0 && <> · dif. {fmtMoney(difTotal)}</>}
+          </p>
+        </Card>
+
+        <Card id="sec-ocupacion">
+          <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'hsl(var(--inf-muted))' }}>
+            Ocupación de canchas
+          </p>
+          <p className="mt-2 text-[1.7rem] font-extrabold tabular-nums leading-none">
+            {informe.ocupacion.porcentaje === null
+              ? '—'
+              : `${Math.round(informe.ocupacion.porcentaje)}%`}
+          </p>
+          <p className="mt-2 text-[11px]" style={{ color: 'hsl(var(--inf-muted))' }}>
+            {informe.ocupacion.pico
+              ? `Pico ${informe.ocupacion.pico.etiqueta}: ${Math.round(informe.ocupacion.pico.pct)}%`
+              : `${ocupHoras} h ocupadas`}
+            {informe.ocupacion.valle
+              ? ` · Valle: ${Math.round(informe.ocupacion.valle.pct)}%`
+              : ''}
+            {dispHoras > 0 ? ` · ${ocupHoras} de ${dispHoras} h` : ''}
+          </p>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -503,6 +618,82 @@ function SeccionCaja({ informe }: { informe: InformeDiarioData }) {
           />
         )}
       </div>
+
+      {informe.soloArqueos && informe.jornadas.length > 0 && (
+        <div className="mt-4">
+          <p
+            className="mb-2 text-[9px] font-bold uppercase tracking-wider"
+            style={{ color: 'hsl(var(--inf-muted))' }}
+          >
+            Arqueos del día
+          </p>
+          <table className="w-full text-[11px]">
+            <thead>
+              <tr>
+                {['Jornada', 'Apertura', 'Cierre', 'Esperado', 'Contado', 'Diferencia'].map(
+                  (h, i) => (
+                    <th
+                      key={h}
+                      className={cn(
+                        'pb-1.5 text-[9px] font-bold uppercase tracking-wider',
+                        i < 3 ? 'text-left' : 'text-right',
+                      )}
+                      style={{ color: 'hsl(var(--inf-muted))' }}
+                    >
+                      {h}
+                    </th>
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {informe.jornadas.map((j) => {
+                const abierta = new Date(j.turno.abierta_en);
+                const cerrada = j.turno.cerrada_en
+                  ? new Date(j.turno.cerrada_en)
+                  : null;
+                const fmtHora = (d: Date) =>
+                  d.toLocaleTimeString('es-AR', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                    timeZone: AR_TZ,
+                  });
+                const dif = j.arqueo.diferencia;
+                return (
+                  <tr
+                    key={j.turno.id}
+                    style={{ borderTop: '1px solid hsl(var(--inf-line))' }}
+                  >
+                    <td className="py-1.5">#{j.turno.id}</td>
+                    <td className="py-1.5 tabular-nums">{fmtHora(abierta)}</td>
+                    <td className="py-1.5 tabular-nums">
+                      {cerrada ? fmtHora(cerrada) : 'abierta'}
+                    </td>
+                    <td className="py-1.5 text-right tabular-nums">
+                      {fmtMoney(j.arqueo.esperado)}
+                    </td>
+                    <td className="py-1.5 text-right tabular-nums">
+                      {j.arqueo.contado === null ? '—' : fmtMoney(j.arqueo.contado)}
+                    </td>
+                    <td
+                      className="py-1.5 text-right font-semibold tabular-nums"
+                      style={{
+                        color:
+                          dif !== null && dif !== 0
+                            ? 'hsl(var(--inf-warn))'
+                            : undefined,
+                      }}
+                    >
+                      {dif === null ? '—' : fmtMoney(dif)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Card>
   );
 }
@@ -538,6 +729,7 @@ function SeccionUnidades({
   informe: InformeDiarioData;
   acumMes: Map<string, number>;
 }) {
+  const solo = informe.soloArqueos === true;
   const u = informe.unidades;
   const filas: Array<{ key: string; label: string; hoy: number }> = [
     { key: 'canchas', label: 'Canchas', hoy: u.canchas },
@@ -546,14 +738,21 @@ function SeccionUnidades({
     { key: 'shop', label: 'Shop', hoy: u.shop },
   ];
   const totalMes = filas.reduce((a, f) => a + (acumMes.get(f.key) ?? 0), 0);
+  const totalHoy = filas.reduce((a, f) => a + f.hoy, 0);
+  const headers = solo
+    ? ['Unidad', 'Cobrado del día']
+    : ['Unidad', 'Hoy', 'Acum. mes', '% del mes'];
 
   return (
     <Card className="p-5" id="sec-unidades">
-      <Titulo n={3} titulo="Ingresos por unidad de negocio" />
+      <Titulo
+        n={3}
+        titulo={solo ? 'Ingresos cobrados por unidad' : 'Ingresos por unidad de negocio'}
+      />
       <table className="w-full text-[11px]">
         <thead>
           <tr>
-            {['Unidad', 'Hoy', 'Acum. mes', '% del mes'].map((h, i) => (
+            {headers.map((h, i) => (
               <th
                 key={h}
                 className={cn(
@@ -575,22 +774,30 @@ function SeccionUnidades({
               <tr key={f.key} style={{ borderTop: '1px solid hsl(var(--inf-line))' }}>
                 <td className="py-1.5">{f.label}</td>
                 <td className="py-1.5 text-right font-semibold tabular-nums">{fmtMoney(f.hoy)}</td>
-                <td className="py-1.5 text-right tabular-nums">{fmtMoney(mes)}</td>
-                <td className="py-1.5 text-right tabular-nums" style={{ color: 'hsl(var(--inf-muted))' }}>
-                  {Math.round(pctMes)}%
-                </td>
+                {!solo && (
+                  <>
+                    <td className="py-1.5 text-right tabular-nums">{fmtMoney(mes)}</td>
+                    <td className="py-1.5 text-right tabular-nums" style={{ color: 'hsl(var(--inf-muted))' }}>
+                      {Math.round(pctMes)}%
+                    </td>
+                  </>
+                )}
               </tr>
             );
           })}
           <tr className="font-bold" style={{ borderTop: '1px solid hsl(var(--inf-line))' }}>
-            <td className="py-2">Total facturado</td>
-            <td className="py-2 text-right tabular-nums">{fmtMoney(u.total)}</td>
-            <td className="py-2 text-right tabular-nums">{fmtMoney(totalMes)}</td>
-            <td className="py-2 text-right tabular-nums">100%</td>
+            <td className="py-2">{solo ? 'Total cobrado' : 'Total facturado'}</td>
+            <td className="py-2 text-right tabular-nums">{fmtMoney(solo ? totalHoy : u.total)}</td>
+            {!solo && (
+              <>
+                <td className="py-2 text-right tabular-nums">{fmtMoney(totalMes)}</td>
+                <td className="py-2 text-right tabular-nums">100%</td>
+              </>
+            )}
           </tr>
         </tbody>
       </table>
-      <Facturacion7Dias dias={informe.facturacion7dias} />
+      {!solo && <Facturacion7Dias dias={informe.facturacion7dias} />}
     </Card>
   );
 }
