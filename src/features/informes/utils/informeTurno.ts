@@ -209,6 +209,10 @@ export interface ArqueoCalculado {
   cobrosVentas: number;
   cobrosClases: number;
   entradasCobros: number;
+  otrosIngresos: number;
+  gastos: number;
+  cuotas: number;
+  transferenciasNeto: number;
   ajustesPositivos: number;
   salidas: number;
   esperado: number;
@@ -217,10 +221,15 @@ export interface ArqueoCalculado {
 }
 
 /**
- * Réplica del cálculo de `fn_cerrar_caja` / `useResumenCajaAbierta`:
- * esperado = apertura + cobros efectivo (reservas + ventas + clases,
- * reembolsos restan) + ajustes positivos − salidas. `contado` y
+ * Réplica del cálculo de `fn_cerrar_caja` (0183): esperado = apertura +
+ * cobros que entran al cajón (cuenta es_caja_fisica: reservas + ventas +
+ * clases, reembolsos restan) + otros ingresos − gastos − cuotas de gasto
+ * + ajustes manuales netos + transferencias netas. `contado` y
  * `diferencia` vienen de la jornada (NULL si sigue abierta).
+ *
+ * Las fuentes opcionales (otrosIngresos/gastos/cuotas/transferenciasNeto)
+ * son SUMAS ya filtradas por cuenta de caja física — el caller las
+ * resuelve; si no se pasan valen 0 (compat con arqueos simples).
  */
 export function calcularArqueoTurno(input: {
   montoApertura: number;
@@ -228,6 +237,10 @@ export function calcularArqueoTurno(input: {
   cobrosClaseEfectivo: ReadonlyArray<{ monto: number }>;
   ventaPagosEfectivo: ReadonlyArray<{ monto: number }>;
   manuales: ReadonlyArray<{ tipo: TipoMovimientoCaja; monto: number }>;
+  otrosIngresos?: number;
+  gastos?: number;
+  cuotas?: number;
+  transferenciasNeto?: number;
   efectivoContado: number | null;
   diferenciaGuardada: number | null;
 }): ArqueoCalculado {
@@ -245,6 +258,11 @@ export function calcularArqueoTurno(input: {
   );
   const entradasCobros = cobrosReservas + cobrosVentas + cobrosClases;
 
+  const otrosIngresos = Number(input.otrosIngresos) || 0;
+  const gastos = Number(input.gastos) || 0;
+  const cuotas = Number(input.cuotas) || 0;
+  const transferenciasNeto = Number(input.transferenciasNeto) || 0;
+
   let ajustesPositivos = 0;
   let salidas = 0;
   for (const m of input.manuales) {
@@ -253,7 +271,14 @@ export function calcularArqueoTurno(input: {
   }
 
   const esperado =
-    Number(input.montoApertura) + entradasCobros + ajustesPositivos - salidas;
+    Number(input.montoApertura) +
+    entradasCobros +
+    otrosIngresos +
+    ajustesPositivos -
+    salidas -
+    gastos -
+    cuotas +
+    transferenciasNeto;
 
   return {
     apertura: Number(input.montoApertura),
@@ -261,6 +286,10 @@ export function calcularArqueoTurno(input: {
     cobrosVentas,
     cobrosClases,
     entradasCobros,
+    otrosIngresos,
+    gastos,
+    cuotas,
+    transferenciasNeto,
     ajustesPositivos,
     salidas,
     esperado,

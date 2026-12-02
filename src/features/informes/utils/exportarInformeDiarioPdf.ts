@@ -56,24 +56,52 @@ export async function exportarInformeDiarioPdf(
   const setMuted = () => doc.setTextColor(...MUTED);
 
   const fecha = new Date(`${informe.fecha}T12:00:00`);
-  const titulo = `Cierre del ${fecha.toLocaleDateString('es-AR', {
+  const solo = informe.soloArqueos === true;
+  const titulo = `${solo ? 'Arqueo' : 'Cierre'} del ${fecha.toLocaleDateString('es-AR', {
     weekday: 'long',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
   })}`;
-  const alertas = generarAlertas({
-    fugas: informe.fugas,
-    jornadasAbiertas: informe.jornadas.filter((j) => !j.turno.cerrada_en).length,
-    productosStockBajo: 0,
-    pendientesCobroCount: informe.pendientesCobroCount,
-  });
+  const alertas = solo
+    ? (() => {
+        const list: { severidad: string; texto: string }[] = [];
+        const conDif = informe.jornadas.filter(
+          (j) => j.arqueo.diferencia !== null && j.arqueo.diferencia !== 0,
+        );
+        if (conDif.length > 0) {
+          const total = conDif.reduce(
+            (a, j) => a + Math.abs(j.arqueo.diferencia ?? 0),
+            0,
+          );
+          list.push({
+            severidad: 'rojo',
+            texto: `Diferencia de arqueo en ${conDif.length} jornada(s): ${money(total)}.`,
+          });
+        }
+        const abiertas = informe.jornadas.filter(
+          (j) => !j.turno.cerrada_en,
+        ).length;
+        if (abiertas > 0) {
+          list.push({
+            severidad: 'ambar',
+            texto: `${abiertas} jornada(s) de caja siguen abiertas.`,
+          });
+        }
+        return list;
+      })()
+    : generarAlertas({
+        fugas: informe.fugas,
+        jornadasAbiertas: informe.jornadas.filter((j) => !j.turno.cerrada_en).length,
+        productosStockBajo: 0,
+        pendientesCobroCount: informe.pendientesCobroCount,
+      });
 
   setMuted();
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.text(
-    `INFORME DIARIO DEL DUEÑO${nombreClub ? ` · ${nombreClub.toUpperCase()}` : ''}`,
+    `${solo ? 'INFORME DE CAJA' : 'INFORME DIARIO DEL DUEÑO'}${nombreClub ? ` · ${nombreClub.toUpperCase()}` : ''}`,
     M,
     y,
   );
@@ -87,7 +115,9 @@ export async function exportarInformeDiarioPdf(
   doc.setFontSize(8);
   const ctx = informe.contexto;
   doc.text(
-    `${ctx.canchasActivas} canchas · horario ${ctx.horaApertura?.slice(0, 5) ?? '—'}–${ctx.horaCierre?.slice(0, 5) ?? '—'} h`,
+    solo
+      ? `${informe.jornadas.length} jornada(s) de caja · ${ctx.canchasActivas} canchas`
+      : `${ctx.canchasActivas} canchas · horario ${ctx.horaApertura?.slice(0, 5) ?? '—'}–${ctx.horaCierre?.slice(0, 5) ?? '—'} h`,
     M,
     y,
   );
@@ -103,7 +133,41 @@ export async function exportarInformeDiarioPdf(
   }
   y += 10;
 
-  const kpis: Array<{ label: string; valor: string; nota: string; peach?: boolean }> = [
+  const jornadasArq = informe.jornadas.filter((j) => j.arqueo.contado !== null);
+  const esperadoTotal = informe.jornadas.reduce((a, j) => a + j.arqueo.esperado, 0);
+  const contadoTotal = jornadasArq.reduce((a, j) => a + (j.arqueo.contado ?? 0), 0);
+  const difTotal = jornadasArq.reduce((a, j) => a + (j.arqueo.diferencia ?? 0), 0);
+  const hayContado = jornadasArq.length > 0;
+
+  const kpis: Array<{ label: string; valor: string; nota: string; peach?: boolean }> = solo
+    ? [
+        {
+          label: 'COBRADO DEL DÍA (Σ ARQUEOS)',
+          valor: money(informe.porMedio.total),
+          nota: `${informe.porMedio.items.length} medio(s) · ${informe.jornadas.length} jornada(s)`,
+        },
+        {
+          label: 'JORNADAS DE CAJA',
+          valor: String(informe.jornadas.length),
+          nota: `${jornadasArq.length} arqueada(s)`,
+        },
+        {
+          label: 'EFECTIVO ESPERADO',
+          valor: money(esperadoTotal),
+          nota: 'Apertura + cobros − gastos del turno',
+        },
+        {
+          label: 'EFECTIVO CONTADO',
+          valor: hayContado ? money(contadoTotal) : '—',
+          nota: hayContado
+            ? difTotal !== 0
+              ? `Diferencia ${money(difTotal)}`
+              : 'Cuadrado'
+            : 'Sin arqueos cerrados',
+          peach: hayContado && difTotal !== 0,
+        },
+      ]
+    : [
     {
       label: 'FACTURADO DEL DÍA',
       valor: money(informe.facturacion),
@@ -136,7 +200,7 @@ export async function exportarInformeDiarioPdf(
       nota: `${informe.pendienteCobro.count} turnos con saldo`,
       peach: true,
     },
-  ];
+    ];
   const gap = 3;
   const kpiW = (CONTENT_W - gap * 3) / 4;
   kpis.forEach((k, i) => {
@@ -166,6 +230,7 @@ export async function exportarInformeDiarioPdf(
     y += 5;
   };
 
+  if (!solo) {
   sectionTitle(1, 'Actividad del día');
   const a = informe.actividad;
   const acts = [
@@ -231,6 +296,7 @@ export async function exportarInformeDiarioPdf(
     });
     y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
   }
+  }
 
   ensure(55);
   const colW = (CONTENT_W - gap) / 2;
@@ -238,7 +304,7 @@ export async function exportarInformeDiarioPdf(
   const rightX = M + colW + gap;
   const colTop = y;
 
-  sectionTitle(2, 'Caja y medios de cobro');
+  sectionTitle(solo ? 1 : 2, 'Caja y medios de cobro');
   const boxY = y;
   doc.setFillColor(...CARD);
   doc.roundedRect(leftX, boxY, colW, 52, 2, 2, 'F');
@@ -271,7 +337,11 @@ export async function exportarInformeDiarioPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   setInk();
-  doc.text('3 · Ingresos por unidad de negocio', rightX, y);
+  doc.text(
+    solo ? '2 · Ingresos cobrados por unidad' : '3 · Ingresos por unidad de negocio',
+    rightX,
+    y,
+  );
   y += 5;
   const u = informe.unidades;
   const filasU = [
@@ -279,7 +349,7 @@ export async function exportarInformeDiarioPdf(
     ['Escuela / clases', u.clases],
     ['Buffet', u.buffet],
     ['Shop', u.shop],
-    ['Total facturado', u.total],
+    [solo ? 'Total cobrado' : 'Total facturado', u.total],
   ] as const;
   doc.setFillColor(...CARD);
   doc.roundedRect(rightX, y, colW, 52, 2, 2, 'F');
@@ -294,7 +364,36 @@ export async function exportarInformeDiarioPdf(
   });
   y = Math.max(boxY + 56, y + 56);
 
-  if (informe.facturacion7dias.length > 0) {
+  if (solo && informe.jornadas.length > 0) {
+    ensure(20 + informe.jornadas.length * 5);
+    sectionTitle(3, 'Arqueos del día');
+    const fmtHora = (iso: string) =>
+      new Date(iso).toLocaleTimeString('es-AR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+    const { default: autoTable } = await import('jspdf-autotable');
+    autoTable(doc, {
+      startY: y,
+      margin: { left: M, right: M },
+      head: [['Jornada', 'Apertura', 'Cierre', 'Esperado', 'Contado', 'Diferencia']],
+      body: informe.jornadas.map((j) => [
+        `#${j.turno.id}`,
+        fmtHora(j.turno.abierta_en),
+        j.turno.cerrada_en ? fmtHora(j.turno.cerrada_en) : 'abierta',
+        money(j.arqueo.esperado),
+        j.arqueo.contado === null ? '—' : money(j.arqueo.contado),
+        j.arqueo.diferencia === null ? '—' : money(j.arqueo.diferencia),
+      ]),
+      theme: 'plain',
+      styles: { fontSize: 7, textColor: INK, cellPadding: 1.4, fillColor: CARD },
+      headStyles: { textColor: MUTED, fontStyle: 'bold', fontSize: 6 },
+    });
+    y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
+  }
+
+  if (!solo && informe.facturacion7dias.length > 0) {
     ensure(36);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7);
@@ -353,6 +452,7 @@ export async function exportarInformeDiarioPdf(
     y += 4;
   }
 
+  if (!solo) {
   ensure(48);
   const f = informe.fugas;
   const fugasY = y;
@@ -410,7 +510,9 @@ export async function exportarInformeDiarioPdf(
     });
   });
   y = fugasY + 46;
+  }
 
+  if (!solo) {
   ensure(40);
   const mesY = y;
   sectionTitle(7, 'Cómo viene el mes');
@@ -466,6 +568,7 @@ export async function exportarInformeDiarioPdf(
     doc.text(`Huecos en pico: ${manana.horasLibresPico} h`, rightX + 3, y + 30);
   }
   y = mesY + 44;
+  }
 
   ensure(20 + alertas.length * 5);
   doc.setFillColor(...PEACH);
@@ -473,7 +576,7 @@ export async function exportarInformeDiarioPdf(
   doc.setTextColor(...PEACH_INK);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
-  doc.text('9 · Alertas para resolver', M + 3, y + 6);
+  doc.text(`${solo ? '5' : '9'} · Alertas para resolver`, M + 3, y + 6);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   if (alertas.length === 0) {

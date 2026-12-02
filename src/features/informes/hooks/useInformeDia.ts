@@ -48,6 +48,13 @@ export interface JornadaArqueo {
 
 export interface InformeDiarioData {
   fecha: string;
+  /**
+   * true = "informe de caja" puro: el día completo es la SUMA de los
+   * arqueos del día (cobrado/medios/unidades cobradas) y las secciones
+   * devengadas (facturado, pendiente, ocupación-monetaria, mes, mañana)
+   * se ocultan en la vista.
+   */
+  soloArqueos?: boolean;
   jornada: {
     titulo: string;
     lineas: string[];
@@ -133,18 +140,42 @@ export function useInformeDia(
     enabled: !!fecha && !!club,
     queryFn: async () => {
       if (!club || !fecha) return null;
-      const desdeISO = `${fecha}T00:00:00`;
-      const hastaISO = `${fecha}T23:59:59`;
 
       // ── 1. Jornadas de caja ──────────────────────────────────────
-      const { data: turnosRaw, error: turnosErr } = await supabase
-        .from('turnos_caja')
-        .select('*')
-        .eq('club_id', club.id)
-        .eq('fecha_jornada', fecha)
-        .order('abierta_en', { ascending: true });
-      if (turnosErr) throw new Error(mapPostgrestError(turnosErr));
-      const turnos = (turnosRaw ?? []) as TurnoCaja[];
+      // Jornadas del día = fecha_jornada = fecha, MÁS la caja que sigue
+      // abierta aunque se haya abierto otro día (fecha_jornada queda en
+      // el día de apertura pero es LA caja vigente — sin esto el informe
+      // de un club con caja heredada mostraba "sin jornadas").
+      const finDelDiaMs = new Date(`${fecha}T23:59:59`).getTime();
+      const [turnosRes, turnosAbiertosRes] = await Promise.all([
+        supabase
+          .from('turnos_caja')
+          .select('*')
+          .eq('club_id', club.id)
+          .eq('fecha_jornada', fecha)
+          .order('abierta_en', { ascending: true }),
+        supabase
+          .from('turnos_caja')
+          .select('*')
+          .eq('club_id', club.id)
+          .is('cerrada_en', null),
+      ]);
+      if (turnosRes.error) throw new Error(mapPostgrestError(turnosRes.error));
+      if (turnosAbiertosRes.error)
+        throw new Error(mapPostgrestError(turnosAbiertosRes.error));
+      const porId = new Map<number, TurnoCaja>();
+      for (const t of (turnosRes.data ?? []) as TurnoCaja[]) porId.set(t.id, t);
+      for (const t of (turnosAbiertosRes.data ?? []) as TurnoCaja[]) {
+        if (
+          !porId.has(t.id) &&
+          new Date(t.abierta_en).getTime() <= finDelDiaMs
+        ) {
+          porId.set(t.id, t);
+        }
+      }
+      const turnos = [...porId.values()].sort((a, b) =>
+        a.abierta_en.localeCompare(b.abierta_en),
+      );
       const turnoIds = turnos.map((t) => t.id);
 
       // ── 2. Datos del día (paralelo) ──────────────────────────────
@@ -155,7 +186,6 @@ export function useInformeDia(
       })();
 
       const [
-        raw,
         reservasRes,
         canchasRes,
         clasesRes,
@@ -169,7 +199,6 @@ export function useInformeDia(
         reservasMananaRes,
         clubRes,
       ] = await Promise.all([
-        fetchCobrosInforme({ desdeISO, hastaISO, usuarioId: null, fecha }),
         supabase
           .from('reservas')
           .select(
@@ -288,6 +317,51 @@ export function useInformeDia(
       ]) {
         if (r.error) throw new Error(mapPostgrestError(r.error));
       }
+
+      // ── 2b. Cobros POR JORNADA (atribución por arqueo) ────────────
+      // El informe de caja = Σ arqueos del día: cada cobro se atribuye a
+      // la jornada de su turno_caja_id (cajón) o a la ventana de la
+      // jornada abierta en ese momento (otros medios). Los cobros con la
+      // caja cerrada NO entran al informe de caja.
+      const ahoraISO = new Date().toISOString();
+      const diaDesdeMs = new Date(`${fecha}T00:00:00`).getTime();
+      const diaHastaMs = finDelDiaMs;
+      const rawsJornada =
+        turnoIds.length > 0
+          ? await Promise.all(
+              turnos.map((t) => {
+                // La ventana de atribución se recorta al día consultado:
+                // una caja abierta hace días no debe arrastrar los cobros
+                // de días anteriores al informe de hoy.
+                const desdeMs = Math.max(
+                  new Date(t.abierta_en).getTime(),
+                  diaDesdeMs,
+                );
+                const hastaMs = Math.min(
+                  new Date(t.cerrada_en ?? ahoraISO).getTime(),
+                  diaHastaMs,
+                );
+                const desde = new Date(desdeMs).toISOString();
+                const hasta = new Date(hastaMs).toISOString();
+                return fetchCobrosInforme({
+                  desdeISO: desde,
+                  hastaISO: hasta,
+                  usuarioId: null,
+                  turnoAtribucion: {
+                    turnoCajaId: t.id,
+                    desdeISO: desde,
+                    hastaISO: hasta,
+                  },
+                });
+              }),
+            )
+          : [];
+      const raw = {
+        cobros: rawsJornada.flatMap((r) => r.cobros),
+        pagosReserva: rawsJornada.flatMap((r) => r.pagosReserva),
+        cobrosClase: rawsJornada.flatMap((r) => r.cobrosClase),
+        ventaIds: [...new Set(rawsJornada.flatMap((r) => r.ventaIds))],
+      };
 
       // ── 3. Detalle de ventas (unidades, top, margen, insumos) ────
       const detalle = await fetchDetalleVentas({
@@ -496,16 +570,6 @@ export function useInformeDia(
         facturadoTotal: facturado.total,
         fecha,
       });
-      // Unidades devengadas: Canchas/Escuela del facturado; Buffet/Shop
-      // ya vienen devengados de ítems/consumos (C3 por construcción).
-      const unidadesDevengado = {
-        canchas: facturado.canchas,
-        clases: facturado.escuela,
-        buffet: detalle.unidades.buffet,
-        shop: detalle.unidades.shop,
-        total: facturado.total,
-      };
-
       // Ingreso por hora: SOLO Canchas + Escuela (spec §5).
       const canchasActivas = canchas.filter((c) => c.activa).length;
       const horasDisponiblesGlobal =
@@ -552,53 +616,114 @@ export function useInformeDia(
       // ── 8. Arqueo por jornada ────────────────────────────────────
       const jornadas: JornadaArqueo[] = [];
       if (turnoIds.length > 0) {
-        const [efPagosRes, efClasesRes, efVpRes, movsRes] =
-          await Promise.all([
-            supabase
-              .from('reserva_pagos')
-              .select('turno_caja_id, monto, tipo')
-              .in('turno_caja_id', turnoIds),
-            supabase
-              .from('clase_cobros')
-              .select('turno_caja_id, monto')
-              .in('turno_caja_id', turnoIds),
-            supabase
-              .from('venta_pagos')
-              .select('turno_caja_id, monto')
-              .in('turno_caja_id', turnoIds),
-            supabase
-              .from('caja_movimientos_manuales')
-              .select('turno_caja_id, tipo, monto')
-              .in('turno_caja_id', turnoIds),
-          ]);
-        for (const r of [efPagosRes, efClasesRes, efVpRes, movsRes]) {
+        // Cuentas de caja física del club — el arqueo solo cuenta cobros
+        // cuya cuenta es caja (paridad con fn_cerrar_caja).
+        const { data: cuentasCajaRaw, error: cuentasErr } = await supabase
+          .from('cuentas')
+          .select('id')
+          .eq('club_id', club.id)
+          .eq('es_caja_fisica', true)
+          .eq('activa', true);
+        if (cuentasErr) throw new Error(mapPostgrestError(cuentasErr));
+        const cajaIdSet = new Set(
+          ((cuentasCajaRaw ?? []) as Array<{ id: number }>).map((c) => c.id),
+        );
+        const enCaja = (cuentaId: number | null) =>
+          cuentaId !== null && cajaIdSet.has(cuentaId);
+
+        const [
+          efPagosRes,
+          efClasesRes,
+          efVpRes,
+          movsRes,
+          oiRes,
+          gasRes,
+          gcRes,
+          transRes,
+        ] = await Promise.all([
+          supabase
+            .from('reserva_pagos')
+            .select('turno_caja_id, monto, tipo, cuenta_id')
+            .in('turno_caja_id', turnoIds),
+          supabase
+            .from('clase_cobros')
+            .select('turno_caja_id, monto, cuenta_id')
+            .in('turno_caja_id', turnoIds),
+          supabase
+            .from('venta_pagos')
+            .select('turno_caja_id, monto, cuenta_id')
+            .in('turno_caja_id', turnoIds),
+          supabase
+            .from('caja_movimientos_manuales')
+            .select('turno_caja_id, tipo, monto')
+            .in('turno_caja_id', turnoIds),
+          supabase
+            .from('otros_ingresos')
+            .select('turno_caja_id, monto, cuenta_id')
+            .in('turno_caja_id', turnoIds)
+            .eq('activo', true),
+          supabase
+            .from('gastos')
+            .select('turno_caja_id, monto, cuenta_id')
+            .in('turno_caja_id', turnoIds)
+            .eq('activo', true),
+          supabase
+            .from('gasto_cuotas')
+            .select('turno_caja_id, monto, cuenta_id')
+            .in('turno_caja_id', turnoIds),
+          supabase
+            .from('transferencias')
+            .select(
+              'turno_caja_id, monto, cuenta_origen_id, cuenta_destino_id',
+            )
+            .in('turno_caja_id', turnoIds),
+        ]);
+        for (const r of [
+          efPagosRes,
+          efClasesRes,
+          efVpRes,
+          movsRes,
+          oiRes,
+          gasRes,
+          gcRes,
+          transRes,
+        ]) {
           if (r.error) throw new Error(mapPostgrestError(r.error));
         }
         let ventaEfectivoRows: Array<{
           turno_caja_id: number;
           monto: number;
         }> = [];
-        if (!efVpRes.error && efVpRes.data) {
+        if (efVpRes.data !== null && efVpRes.data !== undefined) {
           ventaEfectivoRows = (
-            efVpRes.data as Array<{ turno_caja_id: number; monto: number }>
-          ).map((v) => ({
-            turno_caja_id: v.turno_caja_id,
-            monto: Number(v.monto),
-          }));
+            efVpRes.data as Array<{
+              turno_caja_id: number;
+              monto: number;
+              cuenta_id: number | null;
+            }>
+          )
+            .filter((v) => enCaja(v.cuenta_id))
+            .map((v) => ({
+              turno_caja_id: v.turno_caja_id,
+              monto: Number(v.monto),
+            }));
         } else {
           const { data: vRes2 } = await supabase
             .from('ventas')
-            .select('turno_caja_id, monto_total')
+            .select('turno_caja_id, monto_total, cuenta_id')
             .in('turno_caja_id', turnoIds);
           ventaEfectivoRows = (
             (vRes2 ?? []) as Array<{
               turno_caja_id: number;
               monto_total: number;
+              cuenta_id: number | null;
             }>
-          ).map((v) => ({
-            turno_caja_id: v.turno_caja_id,
-            monto: Number(v.monto_total),
-          }));
+          )
+            .filter((v) => enCaja(v.cuenta_id))
+            .map((v) => ({
+              turno_caja_id: v.turno_caja_id,
+              monto: Number(v.monto_total),
+            }));
         }
         const groupBy = <T extends { turno_caja_id: number }>(rows: T[]) => {
           const map = new Map<number, T[]>();
@@ -609,18 +734,32 @@ export function useInformeDia(
           }
           return map;
         };
+        const sumaPorTurno = (
+          rows: Array<{ turno_caja_id: number; monto: number }> | null,
+        ) => {
+          const map = new Map<number, number>();
+          for (const r of rows ?? []) {
+            map.set(
+              r.turno_caja_id,
+              (map.get(r.turno_caja_id) ?? 0) + Number(r.monto),
+            );
+          }
+          return map;
+        };
         const pagosBy = groupBy(
-          (efPagosRes.data ?? []) as Array<{
+          ((efPagosRes.data ?? []) as Array<{
             turno_caja_id: number;
             monto: number;
             tipo: string;
-          }>,
+            cuenta_id: number | null;
+          }>).filter((p) => enCaja(p.cuenta_id)),
         );
         const clasesBy = groupBy(
-          (efClasesRes.data ?? []) as Array<{
+          ((efClasesRes.data ?? []) as Array<{
             turno_caja_id: number;
             monto: number;
-          }>,
+            cuenta_id: number | null;
+          }>).filter((c) => enCaja(c.cuenta_id)),
         );
         const ventasBy = groupBy(ventaEfectivoRows);
         const movsBy = groupBy(
@@ -634,6 +773,42 @@ export function useInformeDia(
             monto: number;
           }>,
         );
+        const otrosBy = sumaPorTurno(
+          ((oiRes.data ?? []) as Array<{
+            turno_caja_id: number;
+            monto: number;
+            cuenta_id: number | null;
+          }>).filter((r) => enCaja(r.cuenta_id)),
+        );
+        const gastosBy = sumaPorTurno(
+          ((gasRes.data ?? []) as Array<{
+            turno_caja_id: number;
+            monto: number;
+            cuenta_id: number | null;
+          }>).filter((r) => enCaja(r.cuenta_id)),
+        );
+        const cuotasBy = sumaPorTurno(
+          ((gcRes.data ?? []) as Array<{
+            turno_caja_id: number;
+            monto: number;
+            cuenta_id: number | null;
+          }>).filter((r) => enCaja(r.cuenta_id)),
+        );
+        const transferenciasBy = new Map<number, number>();
+        for (const t of (transRes.data ?? []) as Array<{
+          turno_caja_id: number;
+          monto: number;
+          cuenta_origen_id: number | null;
+          cuenta_destino_id: number | null;
+        }>) {
+          const neto =
+            (enCaja(t.cuenta_destino_id) ? Number(t.monto) : 0) -
+            (enCaja(t.cuenta_origen_id) ? Number(t.monto) : 0);
+          transferenciasBy.set(
+            t.turno_caja_id,
+            (transferenciasBy.get(t.turno_caja_id) ?? 0) + neto,
+          );
+        }
         for (const t of turnos) {
           jornadas.push({
             turno: t,
@@ -650,6 +825,10 @@ export function useInformeDia(
                 monto: Number(v.monto),
               })),
               manuales: movsBy.get(t.id) ?? [],
+              otrosIngresos: otrosBy.get(t.id) ?? 0,
+              gastos: gastosBy.get(t.id) ?? 0,
+              cuotas: cuotasBy.get(t.id) ?? 0,
+              transferenciasNeto: transferenciasBy.get(t.id) ?? 0,
               efectivoContado:
                 t.efectivo_contado === null ? null : Number(t.efectivo_contado),
               diferenciaGuardada:
@@ -776,6 +955,7 @@ export function useInformeDia(
 
       return {
         fecha,
+        soloArqueos: true,
         jornada: {
           titulo: `Cierre del ${new Date(`${fecha}T12:00:00`).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`,
           lineas: [
@@ -800,7 +980,8 @@ export function useInformeDia(
         clasesProfesor,
         porMedio: { items, total },
         jornadas,
-        unidades: unidadesDevengado,
+        // Σ arqueos: unidades COBRADAS (detalle), no devengadas.
+        unidades: detalle.unidades,
         controles,
         buffetShop: {
           // Spec C3: "Ventas" sección 6 = insumos devengados =

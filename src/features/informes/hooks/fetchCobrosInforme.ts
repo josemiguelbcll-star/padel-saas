@@ -52,6 +52,20 @@ export interface FetchCobrosOptions {
    */
   turnoCajaId?: number | null;
   fecha?: string | null;
+  /**
+   * Modo "informe de caja por arqueo": un cobro pertenece a la jornada
+   * si `turno_caja_id` coincide (entró al cajón — cualquier medio cuya
+   * cuenta sea caja física) O si no tiene turno y su `fecha_hora` cae
+   * dentro de la ventana de la jornada (cobros por transferencia/MP
+   * hechos durante el turno — nunca tocaron el cajón pero son del
+   * responsable del arqueo). Las jornadas no se solapan (una sola caja
+   * abierta por club) → cada cobro cae en a lo sumo una.
+   */
+  turnoAtribucion?: {
+    turnoCajaId: number;
+    desdeISO: string;
+    hastaISO: string;
+  } | null;
 }
 
 /**
@@ -62,40 +76,68 @@ export interface FetchCobrosOptions {
 export async function fetchCobrosInforme(
   opts: FetchCobrosOptions,
 ): Promise<CobrosInformeRaw> {
-  const { desdeISO, hastaISO, usuarioId, turnoCajaId, fecha } = opts;
-  const filtrarUsuario = usuarioId != null;
+  const { desdeISO, hastaISO, usuarioId, turnoCajaId, fecha, turnoAtribucion } =
+    opts;
+  const atribucion = turnoAtribucion ?? null;
+  const filtrarUsuario = usuarioId != null && atribucion === null;
+  const desdeDate = desdeISO.slice(0, 10);
+  const hastaDate = hastaISO.slice(0, 10);
+
+  // Predicado de atribución a la jornada (ver doc de turnoAtribucion).
+  const orAtribucion = (colFecha: string) =>
+    `turno_caja_id.eq.${atribucion!.turnoCajaId},and(turno_caja_id.is.null,${colFecha}.gte."${atribucion!.desdeISO}",${colFecha}.lte."${atribucion!.hastaISO}")`;
 
   let pagosQuery = supabase
     .from('reserva_pagos')
     .select(
       `id, reserva_id, monto, medio_pago, cuenta_id, tipo, monto_alquiler, monto_consumo, fecha_hora,
        reservas (fecha, hora_inicio, canchas (nombre))`,
-    )
-    .gte('fecha_hora', desdeISO)
-    .lte('fecha_hora', hastaISO);
-  if (filtrarUsuario) pagosQuery = pagosQuery.eq('usuario_id', usuarioId);
+    );
+  if (atribucion) {
+    pagosQuery = pagosQuery.or(orAtribucion('fecha_hora'));
+  } else {
+    pagosQuery = pagosQuery
+      .gte('fecha_hora', desdeISO)
+      .lte('fecha_hora', hastaISO);
+    if (filtrarUsuario) pagosQuery = pagosQuery.eq('usuario_id', usuarioId);
+  }
 
   let clasesQuery = supabase
     .from('clase_cobros')
     .select(
       `id, clase_id, fecha, monto, monto_clase, monto_consumo, medio_pago, cuenta_id, fecha_hora,
        clases (nombre)`,
-    )
-    .gte('fecha_hora', desdeISO)
-    .lte('fecha_hora', hastaISO);
-  if (filtrarUsuario) clasesQuery = clasesQuery.eq('usuario_id', usuarioId);
+    );
+  if (atribucion) {
+    clasesQuery = clasesQuery.or(orAtribucion('fecha_hora'));
+  } else {
+    clasesQuery = clasesQuery
+      .gte('fecha_hora', desdeISO)
+      .lte('fecha_hora', hastaISO);
+    if (filtrarUsuario) clasesQuery = clasesQuery.eq('usuario_id', usuarioId);
+  }
 
   let vpQuery = supabase
     .from('venta_pagos')
-    .select(`id, venta_id, monto, medio_pago, cuenta_id, fecha_hora, ventas (observaciones, fecha_hora)`)
-    .gte('fecha_hora', desdeISO)
-    .lte('fecha_hora', hastaISO);
-  if (filtrarUsuario) vpQuery = vpQuery.eq('usuario_id', usuarioId);
+    .select(`id, venta_id, monto, medio_pago, cuenta_id, fecha_hora, ventas (observaciones, fecha_hora)`);
+  if (atribucion) {
+    vpQuery = vpQuery.or(orAtribucion('fecha_hora'));
+  } else {
+    vpQuery = vpQuery
+      .gte('fecha_hora', desdeISO)
+      .lte('fecha_hora', hastaISO);
+    if (filtrarUsuario) vpQuery = vpQuery.eq('usuario_id', usuarioId);
+  }
 
   let otrosQuery = supabase
     .from('otros_ingresos')
     .select('id, concepto, monto, medio_pago, fecha, fecha_cobro, turno_caja_id, cuenta_id');
-  if (filtrarUsuario) {
+  if (atribucion) {
+    // fecha_cobro es DATE → se compara contra las fechas de la ventana.
+    otrosQuery = otrosQuery.or(
+      `turno_caja_id.eq.${atribucion.turnoCajaId},and(turno_caja_id.is.null,fecha_cobro.gte.${desdeDate},fecha_cobro.lte.${hastaDate})`,
+    );
+  } else if (filtrarUsuario) {
     otrosQuery = otrosQuery.eq('usuario_id', usuarioId as string);
   } else if (fecha) {
     otrosQuery = otrosQuery
@@ -272,10 +314,15 @@ export async function fetchCobrosInforme(
     let vQuery = supabase
       .from('ventas')
       .select('id, monto_total, medio_pago, cuenta_id, fecha_hora, observaciones')
-      .eq('activa', true)
-      .gte('fecha_hora', desdeISO)
-      .lte('fecha_hora', hastaISO);
-    if (filtrarUsuario) vQuery = vQuery.eq('usuario_id', usuarioId as string);
+      .eq('activa', true);
+    if (atribucion) {
+      vQuery = vQuery.or(orAtribucion('fecha_hora'));
+    } else {
+      vQuery = vQuery
+        .gte('fecha_hora', desdeISO)
+        .lte('fecha_hora', hastaISO);
+      if (filtrarUsuario) vQuery = vQuery.eq('usuario_id', usuarioId as string);
+    }
     const { data: vRes, error: vErr } = await vQuery;
     if (vErr) throw new Error(mapPostgrestError(vErr));
     for (const v of (vRes ?? []) as Array<{
@@ -301,8 +348,6 @@ export async function fetchCobrosInforme(
   }
 
   // ── otros_ingresos ───────────────────────────────────────────────
-  const desdeDate = desdeISO.slice(0, 10);
-  const hastaDate = hastaISO.slice(0, 10);
   for (const i of (otrosRes.data ?? []) as Array<{
     id: number;
     concepto: string;
@@ -315,7 +360,15 @@ export async function fetchCobrosInforme(
     cuenta: { nombre: string } | null;
   }>) {
     let incluir = false;
-    if (filtrarUsuario) {
+    if (atribucion) {
+      const fechaCobro = (i.fecha_cobro ?? i.fecha ?? '').slice(0, 10);
+      incluir =
+        i.medio_pago !== null &&
+        (i.turno_caja_id === atribucion.turnoCajaId ||
+          (i.turno_caja_id == null &&
+            fechaCobro >= desdeDate &&
+            fechaCobro <= hastaDate));
+    } else if (filtrarUsuario) {
       const esDelTurno = turnoCajaId != null && i.turno_caja_id === turnoCajaId;
       const fechaCobro = (i.fecha_cobro ?? i.fecha ?? '').slice(0, 10);
       const enVentana = fechaCobro >= desdeDate && fechaCobro <= hastaDate;
