@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { useSession } from '@/features/auth/useSession';
 import { ClubesList } from './ClubesList';
 import { DetalleClubDialog } from './DetalleClubDialog';
+import { EmailConfigCard } from './EmailConfigCard';
 import { NuevoClubDialog } from './NuevoClubDialog';
 import { useClubesPlataforma } from './hooks/useClubesPlataforma';
 
@@ -228,6 +229,9 @@ export function PlataformaPage() {
             </div>
           </div>
         </div>
+
+        {/* Integraciones de la plataforma */}
+        <EmailConfigCard />
 
         {/* Barra de Búsqueda y Filtros de Reservas */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-lg border border-border bg-card/60 p-3">

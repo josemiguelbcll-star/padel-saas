@@ -38,6 +38,7 @@ const FUENTE_LABEL: Record<FuenteMovimientoStock, string> = {
   reposicion_consumo_clase: 'Quitado de consumo de clase',
   mesa_consumo: 'Consumo de mesa',
   reposicion_mesa_consumo: 'Quitado de mesa',
+  cortesia: 'Cortesía',
 };
 
 const FUENTE_OPTIONS: ReadonlyArray<{ value: FuenteFiltro; label: string }> = [
@@ -54,6 +55,7 @@ const FUENTE_OPTIONS: ReadonlyArray<{ value: FuenteFiltro; label: string }> = [
   { value: 'reposicion_consumo_clase', label: 'Quitado de consumo de clase' },
   { value: 'mesa_consumo', label: 'Consumo de mesa' },
   { value: 'reposicion_mesa_consumo', label: 'Quitado de mesa' },
+  { value: 'cortesia', label: 'Cortesía' },
 ];
 
 const dateTimeFmt = new Intl.DateTimeFormat('es-AR', {

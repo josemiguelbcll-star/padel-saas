@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/lib/supabase';
 
 export interface ReservaAppConfirmada {
@@ -48,6 +49,25 @@ export function useReservarDesdeApp() {
     },
   });
 
+  /**
+   * Voucher por email al jugador apenas reserva (pre-reserva). El
+   * endpoint es fire-and-forget: si Resend no está configurado o el
+   * jugador no tiene email, no rompe el flujo de reserva.
+   */
+  function dispararEmailReserva(reservaId: number): void {
+    const isNative = Capacitor.isNativePlatform();
+    const apiUrl = isNative
+      ? 'https://matchogo.vercel.app/api/send-booking-email'
+      : '/api/send-booking-email';
+    void fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reserva_id: reservaId }),
+    }).catch((err) => {
+      console.warn('[useReservarDesdeApp] No se pudo solicitar el email:', err);
+    });
+  }
+
   const reservar = async (params: {
     cancha_id:    number;
     fecha:        string;
@@ -56,7 +76,9 @@ export function useReservarDesdeApp() {
     metodo_pago:  'transferencia' | 'mercadopago';
   }): Promise<ReservaAppConfirmada | null> => {
     try {
-      return await mutation.mutateAsync(params);
+      const res = await mutation.mutateAsync(params);
+      if (res?.reserva_id) dispararEmailReserva(res.reserva_id);
+      return res;
     } catch {
       return null;
     }

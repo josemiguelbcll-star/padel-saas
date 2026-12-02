@@ -10,15 +10,17 @@ import { CatalogoTab } from './CatalogoTab';
 import { MovimientosTab } from './MovimientosTab';
 import { ComprasTab } from './ComprasTab';
 import { ReposicionTab } from './ReposicionTab';
+import { CortesiasTab } from './CortesiasTab';
 
-type Tab = 'catalogo' | 'movimientos' | 'compras' | 'reposicion';
+type Tab = 'catalogo' | 'movimientos' | 'compras' | 'reposicion' | 'cortesias';
 
 function esTab(v: string | null): v is Tab {
   return (
     v === 'catalogo' ||
     v === 'movimientos' ||
     v === 'compras' ||
-    v === 'reposicion'
+    v === 'reposicion' ||
+    v === 'cortesias'
   );
 }
 
@@ -84,6 +86,7 @@ export function InventarioPage() {
       {tabEfectiva === 'movimientos' && <MovimientosTab />}
       {tabEfectiva === 'compras' && <ComprasTab />}
       {tabEfectiva === 'reposicion' && <ReposicionTab />}
+      {tabEfectiva === 'cortesias' && <CortesiasTab />}
 
       <ProductoFormDialog
         open={crearProductoOpen}
@@ -106,6 +109,7 @@ const TABS: ReadonlyArray<{ value: Tab; label: string }> = [
   { value: 'movimientos', label: 'Movimientos' },
   { value: 'compras', label: 'Compras' },
   { value: 'reposicion', label: 'Reposición' },
+  { value: 'cortesias', label: 'Cortesías' },
 ];
 
 function TabsBar({ activa, onChange, tabs }: TabsBarProps) {
