@@ -20,6 +20,12 @@ export interface CerrarCajaInput {
   diferenciaCuentaId?: number | null;
   /** Motivo de la diferencia (obligatorio si hay sobrante o faltante). */
   diferenciaMotivo?: string | null;
+  /** 0190: qué pasa con el efectivo contado — 'pasa' | 'retiro' | 'deposito'. */
+  contadoAccion?: 'pasa' | 'retiro' | 'deposito' | null;
+  /** 0190: monto que sale del cajón (default = todo el contado). */
+  contadoMonto?: number | null;
+  /** 0190: cuenta destino cuando contadoAccion='deposito'. */
+  contadoCuentaId?: number | null;
 }
 
 /**
@@ -57,6 +63,9 @@ export function useCerrarCaja(): UseMutationResult<
       diferenciaAccion,
       diferenciaCuentaId,
       diferenciaMotivo,
+      contadoAccion,
+      contadoMonto,
+      contadoCuentaId,
     }) => {
       const { data, error } = await supabase.rpc('fn_cerrar_caja', {
         p_turno_caja_id: turnoCajaId,
@@ -65,6 +74,9 @@ export function useCerrarCaja(): UseMutationResult<
         p_diferencia_accion: diferenciaAccion ?? null,
         p_diferencia_cuenta_id: diferenciaCuentaId ?? null,
         p_diferencia_motivo: diferenciaMotivo ?? null,
+        p_contado_accion: contadoAccion ?? null,
+        p_contado_monto: contadoMonto ?? null,
+        p_contado_cuenta_id: contadoCuentaId ?? null,
       });
 
       if (error) throw new Error(mapPostgrestError(error));

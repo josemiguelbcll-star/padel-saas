@@ -42,9 +42,11 @@ import * as Sentry from '@sentry/react';
 import { App } from './App';
 import { queryClient } from './lib/queryClient';
 import { initSentry } from './lib/sentry';
+import { initTheme } from './lib/theme';
 import { SessionProvider } from './features/auth';
 
 initSentry();
+initTheme();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

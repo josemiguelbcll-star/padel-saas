@@ -1,6 +1,7 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { mapPostgrestError } from '@/lib/dbErrors';
+import { useSession } from '@/features/auth';
 import { rangoMesISO } from '../utils/ocurrenciasDelMes';
 
 /**
@@ -64,8 +65,23 @@ export function useIngresosPorMedio(
   const hastaFiltro = isObj ? anioOrFiltros.hasta : undefined;
   const medioFiltro = isObj ? anioOrFiltros.medioPago : undefined;
 
+  const { club } = useSession();
+
+  // La RLS deja ver TODOS los clubes a un admin de plataforma
+  // (current_user_is_plataforma_admin) → filtrar club_id explícito.
+  const filtrarClub = <Q>(q: Q): Q =>
+    club?.id
+      ? (q as unknown as { eq: (col: string, val: unknown) => Q }).eq(
+          'club_id',
+          club.id,
+        )
+      : q;
+
   return useQuery<IngresosPorMedioMes, Error>({
-    queryKey: INGRESOS_POR_MEDIO_QUERY_KEY(anio, mes, desdeFiltro, hastaFiltro, medioFiltro),
+    queryKey: [
+      ...INGRESOS_POR_MEDIO_QUERY_KEY(anio, mes, desdeFiltro, hastaFiltro, medioFiltro),
+      club?.id,
+    ],
     queryFn: async () => {
       let desdeISO: string;
       let hastaISO: string;
@@ -86,23 +102,29 @@ export function useIngresosPorMedio(
       }
 
       const [pagosRes, clasesRes, otrosIngRes] = await Promise.all([
-        supabase
-          .from('reserva_pagos')
-          .select('monto, medio_pago, tipo')
-          .gte('fecha_hora', desdeISO)
-          .lte('fecha_hora', hastaISO),
-        supabase
-          .from('clase_cobros')
-          .select('monto, medio_pago')
-          .gte('fecha_hora', desdeISO)
-          .lte('fecha_hora', hastaISO),
-        supabase
-          .from('otros_ingresos')
-          .select('monto, medio_pago')
-          .eq('activo', true)
-          .not('medio_pago', 'is', null)
-          .gte('fecha', desdeDate)
-          .lte('fecha', hastaDate),
+        filtrarClub(
+          supabase
+            .from('reserva_pagos')
+            .select('monto, medio_pago, tipo')
+            .gte('fecha_hora', desdeISO)
+            .lte('fecha_hora', hastaISO),
+        ),
+        filtrarClub(
+          supabase
+            .from('clase_cobros')
+            .select('monto, medio_pago')
+            .gte('fecha_hora', desdeISO)
+            .lte('fecha_hora', hastaISO),
+        ),
+        filtrarClub(
+          supabase
+            .from('otros_ingresos')
+            .select('monto, medio_pago')
+            .eq('activo', true)
+            .not('medio_pago', 'is', null)
+            .gte('fecha', desdeDate)
+            .lte('fecha', hastaDate),
+        ),
       ]);
 
       for (const r of [pagosRes, clasesRes, otrosIngRes]) {
@@ -110,16 +132,20 @@ export function useIngresosPorMedio(
       }
 
       const [vpRes, vprRes] = await Promise.all([
-        supabase
-          .from('venta_pagos')
-          .select('monto, medio_pago')
-          .gte('fecha_hora', desdeISO)
-          .lte('fecha_hora', hastaISO),
-        supabase
-          .from('venta_pagos_reversiones')
-          .select('monto, medio_pago')
-          .gte('fecha_hora', desdeISO)
-          .lte('fecha_hora', hastaISO),
+        filtrarClub(
+          supabase
+            .from('venta_pagos')
+            .select('monto, medio_pago')
+            .gte('fecha_hora', desdeISO)
+            .lte('fecha_hora', hastaISO),
+        ),
+        filtrarClub(
+          supabase
+            .from('venta_pagos_reversiones')
+            .select('monto, medio_pago')
+            .gte('fecha_hora', desdeISO)
+            .lte('fecha_hora', hastaISO),
+        ),
       ]);
       if (vprRes.error) throw new Error(mapPostgrestError(vprRes.error));
 
@@ -130,12 +156,14 @@ export function useIngresosPorMedio(
           monto: Number(vp.monto),
         }));
       } else {
-        const vRes = await supabase
-          .from('ventas')
-          .select('monto_total, medio_pago')
-          .eq('activa', true)
-          .gte('fecha_hora', desdeISO)
-          .lte('fecha_hora', hastaISO);
+        const vRes = await filtrarClub(
+          supabase
+            .from('ventas')
+            .select('monto_total, medio_pago')
+            .eq('activa', true)
+            .gte('fecha_hora', desdeISO)
+            .lte('fecha_hora', hastaISO),
+        );
         ventasItems = (vRes.data ?? []).map((v) => ({
           medio_pago: v.medio_pago,
           monto: Number(v.monto_total),

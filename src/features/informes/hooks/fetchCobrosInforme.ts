@@ -24,11 +24,30 @@ export interface CobroClaseRaw {
   monto_clase: number | null;
 }
 
+/** Abono parcial de una mesa buffet dentro de la ventana (0188). */
+export interface MesaCobroRaw {
+  id: number;
+  mesa_id: number;
+  venta_id: number | null;
+  monto: number;
+}
+
+/** venta_pagos crudos de la ventana (para atribución proporcional de
+ *  unidades en ventas de mesa, donde el total se cobró en varios días). */
+export interface PagoVentaRaw {
+  venta_id: number;
+  monto: number;
+}
+
 export interface CobrosInformeRaw {
-  /** Cobros normalizados (reserva + clase + venta + otros_ingresos). */
+  /** Cobros normalizados (reserva + clase + venta + mesa + otros_ingresos). */
   cobros: CobroTurno[];
   pagosReserva: PagoReservaRaw[];
   cobrosClase: CobroClaseRaw[];
+  /** Abonos de mesas buffet en la ventana (0188). */
+  mesaCobros: MesaCobroRaw[];
+  /** venta_pagos crudos en la ventana (monto por venta). */
+  pagosVenta: PagoVentaRaw[];
   /** venta_ids con monto positivo (para traer venta_items/ventas activas). */
   ventaIds: number[];
 }
@@ -145,20 +164,40 @@ export async function fetchCobrosInforme(
       .not('medio_pago', 'is', null);
   }
 
-  const [pagosRes, clasesRes, vpRes, otrosRes] = await Promise.all([
+  // 0188: abonos de mesas buffet — mismo esquema de atribución que el
+  // resto de los cobros (turno_caja_id o ventana de la jornada).
+  let mcQuery = supabase
+    .from('buffet_mesa_cobros')
+    .select(
+      `id, mesa_id, venta_id, monto, medio_pago, cuenta_id, fecha_hora,
+       buffet_mesas (nombre)`,
+    );
+  if (atribucion) {
+    mcQuery = mcQuery.or(orAtribucion('fecha_hora'));
+  } else {
+    mcQuery = mcQuery
+      .gte('fecha_hora', desdeISO)
+      .lte('fecha_hora', hastaISO);
+    if (filtrarUsuario) mcQuery = mcQuery.eq('usuario_id', usuarioId);
+  }
+
+  const [pagosRes, clasesRes, vpRes, otrosRes, mcRes] = await Promise.all([
     pagosQuery,
     clasesQuery,
     vpQuery,
     otrosQuery,
+    mcQuery,
   ]);
 
-  for (const r of [pagosRes, clasesRes, vpRes, otrosRes]) {
+  for (const r of [pagosRes, clasesRes, vpRes, otrosRes, mcRes]) {
     if (r.error) throw new Error(mapPostgrestError(r.error));
   }
 
   const cobros: CobroTurno[] = [];
   const pagosReserva: PagoReservaRaw[] = [];
   const cobrosClase: CobroClaseRaw[] = [];
+  const mesaCobros: MesaCobroRaw[] = [];
+  const pagosVenta: PagoVentaRaw[] = [];
   const ventaIdsSet = new Set<number>();
 
   // ── reserva_pagos ────────────────────────────────────────────────
@@ -278,6 +317,7 @@ export async function fetchCobrosInforme(
         monto: Number(v.monto),
         fecha_operacion: v.ventas?.fecha_hora?.slice(0, 10) ?? null,
       });
+      pagosVenta.push({ venta_id: v.venta_id, monto: Number(v.monto) });
       if (Number(v.monto) > 0) ventaIdsSet.add(v.venta_id);
     }
 
@@ -345,6 +385,37 @@ export async function fetchCobrosInforme(
       });
       ventaIdsSet.add(v.id);
     }
+  }
+
+  // ── buffet_mesa_cobros (abonos de mesas, 0188) ──────────────────
+  type MesaCobroEmbed = {
+    id: number;
+    mesa_id: number;
+    venta_id: number | null;
+    monto: number;
+    medio_pago: string;
+    cuenta_id: number | null;
+    fecha_hora: string;
+    buffet_mesas: { nombre: string | null } | null;
+  };
+  for (const mc of (mcRes.data ?? []) as unknown as MesaCobroEmbed[]) {
+    mesaCobros.push({
+      id: mc.id,
+      mesa_id: mc.mesa_id,
+      venta_id: mc.venta_id,
+      monto: Number(mc.monto),
+    });
+    cobros.push({
+      clave: `mesa-${mc.id}`,
+      origen: 'mesa',
+      fecha_hora: mc.fecha_hora,
+      descripcion: `Abono mesa${mc.buffet_mesas?.nombre ? ` ${mc.buffet_mesas.nombre}` : ''}`,
+      medio_pago: normalizarMedio(mc.medio_pago),
+      cuenta_id: mc.cuenta_id,
+      cuenta_nombre: null,
+      monto: Number(mc.monto),
+      fecha_operacion: null,
+    });
   }
 
   // ── otros_ingresos ───────────────────────────────────────────────
@@ -420,6 +491,8 @@ export async function fetchCobrosInforme(
     cobros,
     pagosReserva,
     cobrosClase,
+    mesaCobros,
+    pagosVenta,
     ventaIds: [...ventaIdsSet],
   };
 }

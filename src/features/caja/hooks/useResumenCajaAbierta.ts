@@ -49,27 +49,34 @@ export function useResumenCajaAbierta(
     queryFn: async () => {
       if (!turnoCajaId) return null;
 
-      const [cajaRes, pagosRes, clasesRes, movRes] = await Promise.all([
-        supabase
-          .from('turnos_caja')
-          .select('monto_apertura')
-          .eq('id', turnoCajaId)
-          .maybeSingle(),
-        supabase
-          .from('reserva_pagos')
-          .select('monto, tipo')
-          .eq('turno_caja_id', turnoCajaId),
-        supabase
-          .from('clase_cobros')
-          .select('monto')
-          .eq('turno_caja_id', turnoCajaId),
-        supabase
-          .from('caja_movimientos_manuales')
-          .select('tipo, monto')
-          .eq('turno_caja_id', turnoCajaId),
-      ]);
+      const [cajaRes, pagosRes, clasesRes, movRes, mesaCobrosRes] =
+        await Promise.all([
+          supabase
+            .from('turnos_caja')
+            .select('monto_apertura')
+            .eq('id', turnoCajaId)
+            .maybeSingle(),
+          supabase
+            .from('reserva_pagos')
+            .select('monto, tipo')
+            .eq('turno_caja_id', turnoCajaId),
+          supabase
+            .from('clase_cobros')
+            .select('monto')
+            .eq('turno_caja_id', turnoCajaId),
+          supabase
+            .from('caja_movimientos_manuales')
+            .select('tipo, monto')
+            .eq('turno_caja_id', turnoCajaId),
+          // 0188: abonos de mesas buffet — cada cobro parcial entra al
+          // cajón en el momento, igual que venta_pagos.
+          supabase
+            .from('buffet_mesa_cobros')
+            .select('monto')
+            .eq('turno_caja_id', turnoCajaId),
+        ]);
 
-      const results = [cajaRes, pagosRes, clasesRes, movRes];
+      const results = [cajaRes, pagosRes, clasesRes, movRes, mesaCobrosRes];
       for (const r of results) {
         if (r.error) throw new Error(mapPostgrestError(r.error));
       }
@@ -98,6 +105,11 @@ export function useResumenCajaAbierta(
           count_ventas = vRes.data.length;
         }
       }
+
+      // Abonos de mesas con turno_caja_id (cuenta caja física).
+      const mesaCobros = (mesaCobrosRes.data ?? []) as Array<{ monto: number }>;
+      cobros_ventas += mesaCobros.reduce((acc, c) => acc + Number(c.monto), 0);
+      count_ventas += mesaCobros.length;
 
       if (!cajaRes.data) return null;
       const apertura = Number(

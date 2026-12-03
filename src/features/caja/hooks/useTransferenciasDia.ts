@@ -14,10 +14,10 @@ export interface TransferenciaDia {
   /** Instante del cobro (TIMESTAMPTZ ISO). */
   fecha_hora: string;
   /** Fuente del cobro. */
-  origen: 'turno' | 'venta' | 'clase';
+  origen: 'turno' | 'venta' | 'mesa' | 'clase';
   /**
    * Nombre del pagador. Turnos: jugador (ficha), nombre_libre, o 'Invitado'.
-   * Ventas: 'Venta mostrador'. Clases: 'Cobro de clase'.
+   * Ventas: 'Venta mostrador'. Mesas: 'Abono mesa X' (0188). Clases: 'Cobro de clase'.
    */
   nombre: string;
   /**
@@ -33,7 +33,7 @@ export interface TransferenciaDia {
 interface RawRow {
   id: string;
   fecha_hora: string;
-  origen: 'turno' | 'venta' | 'clase';
+  origen: 'turno' | 'venta' | 'mesa' | 'clase';
   nombre: string;
   quien_transfirio: string | null;
   monto: string | number;

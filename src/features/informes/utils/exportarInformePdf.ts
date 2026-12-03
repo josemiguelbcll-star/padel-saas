@@ -52,6 +52,7 @@ const ORIGEN_LABEL: Record<CobroTurno['origen'], string> = {
   reserva: 'Reserva',
   clase: 'Clase',
   venta: 'Venta',
+  mesa: 'Mesa',
   otro_ingreso: 'Otro ingreso',
 };
 

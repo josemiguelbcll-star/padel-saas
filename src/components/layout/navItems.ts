@@ -58,7 +58,7 @@ export interface NavItem {
   modulos?: string[];
   /** Restringe la navegación a usuarios con rol administrador. */
   soloAdmin?: boolean;
-  /** Sub-items siempre expandidos debajo del padre. */
+  /** Sub-items en dropdown colapsable debajo del padre. */
   children?: NavSubItem[];
 }
 

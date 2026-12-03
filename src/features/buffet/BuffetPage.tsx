@@ -7,6 +7,9 @@ import { Catalogo } from './Catalogo';
 import { CerrarVentaDialog } from './CerrarVentaDialog';
 import { VentaActual, type VentaItemEnriquecido } from './VentaActual';
 import {
+  mesaCobrado,
+  mesaPendiente,
+  useAnularCobroMesa,
   useMesas,
   useCrearMesa,
   useCargarConsumoMesa,
@@ -14,6 +17,7 @@ import {
   useCerrarMesaVacia,
   type BuffetMesa,
 } from './hooks/useMesasBuffet';
+import { CobrarMesaDialog } from './CobrarMesaDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -61,6 +65,7 @@ export function BuffetPage() {
   // Dialogs
   const [cerrarOpen, setCerrarOpen] = useState(false);
   const [cerrarMesaOpen, setCerrarMesaOpen] = useState(false);
+  const [cobrarMesaOpen, setCobrarMesaOpen] = useState(false);
   const [nuevaMesaOpen, setNuevaMesaOpen] = useState(false);
   const [importarStockOpen, setImportarStockOpen] = useState(false);
   const [nuevaMesaName, setNuevaMesaName] = useState('');
@@ -74,6 +79,7 @@ export function BuffetPage() {
   const cargarConsumo = useCargarConsumoMesa();
   const quitarConsumo = useQuitarConsumoMesa();
   const cerrarMesaVaciaMutation = useCerrarMesaVacia();
+  const anularCobroMesa = useAnularCobroMesa();
   const [mesaVaciaTarget, setMesaVaciaTarget] = useState<BuffetMesa | null>(null);
 
   const selectedMesa = useMemo(() => {
@@ -253,26 +259,29 @@ export function BuffetPage() {
   // Enrich items for the selected mesa
   const itemsMesa: VentaItemEnriquecido[] = useMemo(() => {
     if (!selectedMesa) return [];
-    return selectedMesa.consumos.map((c) => {
-      const prodConStock = productos.find((p) => p.id === c.producto.id);
-      return {
-        producto: prodConStock || {
-          id: c.producto.id,
-          nombre: c.producto.nombre,
-          precio: c.producto.precio,
-          costo: c.producto.costo,
-          stock_actual: 0,
-          club_id: selectedMesa.club_id,
-          linea: 'buffet',
-          categoria: 'bebidas',
-          stock_minimo: 0,
-          activo: true,
-          fecha_alta: new Date().toISOString(),
-        },
-        cantidad: c.cantidad,
-        subtotal: c.producto.precio * c.cantidad,
-      };
-    });
+    return selectedMesa.consumos
+      .filter((c) => c.producto !== null)
+      .map((c) => {
+        const prod = c.producto!;
+        const prodConStock = productos.find((p) => p.id === prod.id);
+        return {
+          producto: prodConStock || {
+            id: prod.id,
+            nombre: prod.nombre,
+            precio: prod.precio,
+            costo: prod.costo,
+            stock_actual: 0,
+            club_id: selectedMesa.club_id,
+            linea: 'buffet' as const,
+            categoria: 'bebidas',
+            stock_minimo: 0,
+            activo: true,
+            fecha_alta: new Date().toISOString(),
+          },
+          cantidad: c.cantidad,
+          subtotal: prod.precio * c.cantidad,
+        };
+      });
   }, [selectedMesa, productos]);
 
   const totalMesa = useMemo(
@@ -451,7 +460,7 @@ export function BuffetPage() {
 
           {activeTab === 'mesas' && (
             <>
-              {selectedMesaId === null ? (
+              {!selectedMesa ? (
                 /* Grid list of open tables */
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
@@ -497,6 +506,8 @@ export function BuffetPage() {
                           (sum, c) => sum + (c.producto?.precio ?? 0) * c.cantidad,
                           0,
                         );
+                        const mAbonado = mesaCobrado(m);
+                        const mPendiente = mesaPendiente(m);
                         return (
                           <div
                             key={m.id}
@@ -530,6 +541,18 @@ export function BuffetPage() {
                                 <UtensilsCrossed className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
                                 <span>{m.consumos.length} consumos cargados</span>
                               </div>
+                              {mAbonado > 0 && (
+                                <div className="flex items-center gap-2 text-[11px]">
+                                  <span className="text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                    Abonado {currencyFmt.format(mAbonado)}
+                                  </span>
+                                  {mPendiente > 0.01 && (
+                                    <span className="text-amber-600 dark:text-amber-400 tabular-nums">
+                                      · debe {currencyFmt.format(mPendiente)}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </div>
                             <div className="mt-5 flex items-center justify-between gap-3 border-t border-border/60 pt-4">
                               <div className="flex flex-col">
@@ -598,6 +621,22 @@ export function BuffetPage() {
                       onCerrarVacia={() => setMesaVaciaTarget(selectedMesa)}
                       readOnly={!canEdit}
                       descuentaAlAgregar
+                      cobros={selectedMesa.cobros}
+                      abonado={mesaCobrado(selectedMesa)}
+                      pendiente={mesaPendiente(selectedMesa)}
+                      onCobrar={() => setCobrarMesaOpen(true)}
+                      onAnularCobro={(cobroId) => {
+                        void anularCobroMesa
+                          .mutateAsync(cobroId)
+                          .catch((err: unknown) =>
+                            setPromoMesaError(
+                              err instanceof Error
+                                ? err.message
+                                : 'No se pudo anular el cobro.',
+                            ),
+                          );
+                      }}
+                      anulandoCobro={anularCobroMesa.isPending}
                     />
                   </div>
                 </div>
@@ -647,6 +686,13 @@ export function BuffetPage() {
             msg: `${selectedMesa?.nombre ?? 'Mesa'} cobrada con éxito por`,
           });
         }}
+      />
+
+      {/* Abono parcial de mesa (impacta caja en el momento) */}
+      <CobrarMesaDialog
+        open={cobrarMesaOpen}
+        onOpenChange={setCobrarMesaOpen}
+        mesa={selectedMesa}
       />
 
       {/* Cerrar mesa vacía sin registrar venta */}

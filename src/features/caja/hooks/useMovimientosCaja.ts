@@ -12,6 +12,7 @@ export type CategoriaMovimientoCaja =
   | 'cobro_reserva_sena'
   | 'cobro_reserva_reembolso'
   | 'cobro_venta'
+  | 'cobro_mesa'
   | 'cobro_clase'
   | 'manual_retiro'
   | 'manual_pago_proveedor'
@@ -87,32 +88,43 @@ export function useMovimientosCaja(
     queryFn: async () => {
       if (!turnoCajaId) return [];
 
-      const [pagosRes, clasesRes, manualesRes] = await Promise.all([
-        supabase
-          .from('reserva_pagos')
-          .select(
-            `
+      const [pagosRes, clasesRes, manualesRes, mesaCobrosRes] =
+        await Promise.all([
+          supabase
+            .from('reserva_pagos')
+            .select(
+              `
             id, monto, tipo, fecha_hora, cuenta_id,
             reservas (fecha, hora_inicio, canchas (nombre))
             `,
-          )
-          .eq('turno_caja_id', turnoCajaId),
-        supabase
-          .from('clase_cobros')
-          .select(
-            `
+            )
+            .eq('turno_caja_id', turnoCajaId),
+          supabase
+            .from('clase_cobros')
+            .select(
+              `
             id, monto, fecha, fecha_hora, observaciones, cuenta_id,
             clases (nombre)
             `,
-          )
-          .eq('turno_caja_id', turnoCajaId),
-        supabase
-          .from('caja_movimientos_manuales')
-          .select('id, tipo, monto, concepto, observaciones, fecha_hora')
-          .eq('turno_caja_id', turnoCajaId),
-      ]);
+            )
+            .eq('turno_caja_id', turnoCajaId),
+          supabase
+            .from('caja_movimientos_manuales')
+            .select('id, tipo, monto, concepto, observaciones, fecha_hora')
+            .eq('turno_caja_id', turnoCajaId),
+          // 0188: abonos de mesas buffet cobrados en esta caja.
+          supabase
+            .from('buffet_mesa_cobros')
+            .select(
+              `
+            id, monto, medio_pago, observaciones, fecha_hora, cuenta_id,
+            buffet_mesas (nombre)
+            `,
+            )
+            .eq('turno_caja_id', turnoCajaId),
+        ]);
 
-      for (const r of [pagosRes, clasesRes, manualesRes]) {
+      for (const r of [pagosRes, clasesRes, manualesRes, mesaCobrosRes]) {
         if (r.error) throw new Error(mapPostgrestError(r.error));
       }
 
@@ -245,6 +257,33 @@ export function useMovimientosCaja(
           cuenta_id: pago.cuentaId,
           cuenta_nombre: null,
           origen_id: pago.ventaId,
+        });
+      }
+
+      // ── Abonos de mesas buffet (0188) ──────────────────────────────
+      type MesaCobroRow = {
+        id: number;
+        monto: number;
+        medio_pago: string;
+        observaciones: string | null;
+        fecha_hora: string;
+        cuenta_id: number | null;
+        buffet_mesas: { nombre: string | null } | null;
+      };
+      for (const c of (mesaCobrosRes.data ?? []) as unknown as MesaCobroRow[]) {
+        unificados.push({
+          id: `mc-${c.id}`,
+          categoria: 'cobro_mesa',
+          fecha_hora: c.fecha_hora,
+          monto: Number(c.monto),
+          signo: '+',
+          descripcion: `Abono mesa ${c.buffet_mesas?.nombre ?? ''}`.trim(),
+          detalle:
+            [c.medio_pago, c.observaciones].filter(Boolean).join(' · ') ||
+            null,
+          cuenta_id: c.cuenta_id,
+          cuenta_nombre: null,
+          origen_id: c.id,
         });
       }
 

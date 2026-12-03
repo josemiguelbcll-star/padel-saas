@@ -19,9 +19,10 @@ interface NuevoRetiroDialogProps {
 }
 
 /**
- * Registro de un retiro del dueño. Es solo un registro informativo:
- * NO genera movimiento de tesorería ni toca saldos de cuentas — resta
- * en el EERR como línea "Retiros del dueño" debajo del Resultado neto.
+ * Registro de un retiro. Si se elige cuenta de origen, genera un
+ * movimiento en el libro mayor de cuentas (resta su saldo — se ve en
+ * Movimientos de cuentas) y resta en el EERR como línea "Retiros"
+ * debajo del Resultado neto.
  */
 export function NuevoRetiroDialog({ open, onOpenChange }: NuevoRetiroDialogProps) {
   const registrar = useRegistrarRetiro();
@@ -84,10 +85,11 @@ export function NuevoRetiroDialog({ open, onOpenChange }: NuevoRetiroDialogProps
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>Registrar retiro del dueño</DialogTitle>
+          <DialogTitle>Registrar retiro</DialogTitle>
           <DialogDescription>
-            Es solo un registro: no mueve plata entre cuentas ni toca saldos.
-            Resta en el estado de resultados debajo del Resultado neto.
+            Si elegís una cuenta de origen, el retiro resta del saldo de esa
+            cuenta (visible en Movimientos de cuentas) y del Resultado final
+            del club en el estado de resultados.
           </DialogDescription>
         </DialogHeader>
 

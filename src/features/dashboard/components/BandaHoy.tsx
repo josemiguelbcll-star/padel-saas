@@ -7,10 +7,15 @@ import {
   Gauge,
   PackageX,
   Target,
+  UtensilsCrossed,
   Wallet,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTurnosAbiertosViejos } from '@/features/reservas/hooks/useTurnosAbiertosViejos';
+import {
+  mesaPendiente,
+  useMesas,
+} from '@/features/buffet/hooks/useMesasBuffet';
 import { useVentaDelDia } from '../hooks/useVentaDelDia';
 import { useProyeccionCierreHoy } from '../hooks/useProyeccionCierreHoy';
 import { useOcupacionHoy } from '../hooks/useOcupacionHoy';
@@ -238,14 +243,28 @@ function PanelParaAtender() {
   const turnosViejos = useTurnosAbiertosViejos();
   const cobro = useCobroPendienteHoy();
   const reponer = useProductosParaReponer();
+  // 0188: mesas abiertas con saldo sin cobrar (mismo criterio que los
+  // turnos con cobro pendiente — la mesa puede quedar abierta días).
+  const mesasQuery = useMesas();
 
   const cargando =
-    turnosViejos.isLoading || cobro.isLoading || reponer.isLoading;
+    turnosViejos.isLoading ||
+    cobro.isLoading ||
+    reponer.isLoading ||
+    mesasQuery.isLoading;
 
   const cantViejos = turnosViejos.data?.length ?? 0;
   const cobroRes = cobro.resultado;
   const productos = reponer.productos ?? [];
   const hayStockCero = productos.some((p) => p.severidad === 'rojo');
+
+  const mesasConDeuda = (mesasQuery.data ?? []).filter(
+    (m) => mesaPendiente(m) > 0.01,
+  );
+  const totalMesasDeuda = mesasConDeuda.reduce(
+    (acc, m) => acc + mesaPendiente(m),
+    0,
+  );
 
   const alarmas: AlarmaItem[] = [];
   if (cantViejos > 0) {
@@ -271,6 +290,18 @@ function PanelParaAtender() {
         cobroRes.cantidad === 1 ? 'turno de hoy' : 'turnos de hoy'
       } con cobro pendiente`,
       detalle: fmtMoney(cobroRes.total),
+    });
+  }
+  if (mesasConDeuda.length > 0) {
+    alarmas.push({
+      id: 'mesas-cobro-pendiente',
+      to: '/app/buffet',
+      severidad: 'ambar',
+      icon: UtensilsCrossed,
+      titulo: `${mesasConDeuda.length} ${
+        mesasConDeuda.length === 1 ? 'mesa abierta' : 'mesas abiertas'
+      } con cobro pendiente`,
+      detalle: fmtMoney(totalMesasDeuda),
     });
   }
   if (productos.length > 0) {

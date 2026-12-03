@@ -67,6 +67,7 @@ const ORIGEN_META: Record<
 > = {
   turno: { label: 'Turno', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
   venta: { label: 'Venta', cls: 'bg-green-50 text-green-700 border-green-200' },
+  mesa: { label: 'Mesa', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
   clase: { label: 'Clase', cls: 'bg-purple-50 text-purple-700 border-purple-200' },
 };
 

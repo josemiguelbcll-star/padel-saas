@@ -12,13 +12,11 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { cn } from '@/lib/utils';
 import { useCategoriasGasto } from './hooks/useCategoriasGasto';
 import { useRegistrarGasto } from './hooks/useRegistrarGasto';
 import { useCajaAbierta } from '@/features/caja/hooks/useCajaAbierta';
 import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
-import type { MedioPago } from '@/types/database';
-import { MEDIO_PAGO_LABEL, MEDIOS_PAGO } from './finanzasSchemas';
+import { medioDesdeCuenta } from './finanzasSchemas';
 
 export interface NuevoGastoPrefill {
   categoria_id?: number;
@@ -46,7 +44,6 @@ interface GastoFormState {
   observaciones: string;
   pagado: boolean;
   fecha_pago: string;
-  medio_pago: MedioPago;
   cuenta_id: number | null;
   fecha_vencimiento: string;
 }
@@ -69,7 +66,6 @@ function INITIAL_STATE(): GastoFormState {
     observaciones: '',
     pagado: false,
     fecha_pago: hoy,
-    medio_pago: 'efectivo',
     cuenta_id: null,
     fecha_vencimiento: '',
   };
@@ -90,6 +86,7 @@ export function NuevoGastoDialog({
 
   const isCargarReal = Boolean(prefill?.gasto_recurrente_id);
   const cuentas = (cuentasQuery.data ?? []).filter((c) => c.activa);
+  const cuentaSel = cuentas.find((c) => c.id === state.cuenta_id) ?? null;
 
   useEffect(() => {
     if (open) {
@@ -131,8 +128,8 @@ export function NuevoGastoDialog({
       if (!state.fecha_pago) {
         nextErrors.fecha_pago = 'Ingresá la fecha de pago.';
       }
-      if (!state.medio_pago) {
-        nextErrors.medio_pago = 'Elegí el medio de pago.';
+      if (state.cuenta_id === null) {
+        nextErrors.cuenta_id = 'Elegí la cuenta desde la que se paga.';
       }
     }
 
@@ -152,7 +149,7 @@ export function NuevoGastoDialog({
         proveedor: state.proveedor.trim() || null,
         observaciones: state.observaciones.trim() || null,
         fecha_pago: state.pagado ? state.fecha_pago : null,
-        medio_pago: state.pagado ? state.medio_pago : null,
+        medio_pago: state.pagado && cuentaSel ? medioDesdeCuenta(cuentaSel) : null,
         fecha_vencimiento: !state.pagado && state.fecha_vencimiento ? state.fecha_vencimiento : null,
         gasto_recurrente_id: prefill?.gasto_recurrente_id ?? null,
         cuenta_id: state.pagado ? state.cuenta_id : null,
@@ -309,64 +306,52 @@ export function NuevoGastoDialog({
             </div>
           )}
 
-          {/* Si pagado: medio + cuenta + fecha */}
+          {/* Si pagado: cuenta del club + fecha (el medio se deduce de la cuenta) */}
           {state.pagado && (
             <div className="space-y-3 rounded-md border border-border bg-muted/30 p-3">
-              <div className="space-y-1.5">
-                <Label>Medio de pago</Label>
-                <div className="flex flex-wrap gap-1.5">
-                  {MEDIOS_PAGO.map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setState({ ...state, medio_pago: m })}
-                      disabled={pending}
-                      aria-pressed={state.medio_pago === m}
-                      className={cn(
-                        'rounded-md border px-3 py-1.5 text-xs font-medium transition-colors',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                        'disabled:cursor-not-allowed disabled:opacity-50',
-                        state.medio_pago === m
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-border bg-background text-foreground hover:bg-muted',
-                      )}
-                    >
-                      {MEDIO_PAGO_LABEL[m]}
-                    </button>
-                  ))}
-                </div>
-                {errors.medio_pago && (
-                  <p role="alert" className="text-xs text-destructive">{errors.medio_pago}</p>
-                )}
-                {state.medio_pago === 'efectivo' && !cajaQuery.data && (
+              <div className="space-y-1">
+                <Label htmlFor="gasto-cuenta">
+                  Cuenta desde la que se paga{' '}
+                  <span className="text-destructive">*</span>
+                </Label>
+                {cuentas.length === 0 ? (
                   <p className="text-xs text-destructive">
-                    No hay caja abierta. Abrila primero desde Caja, o usá otro medio de pago.
+                    No hay cuentas cargadas — creá una en Configuración →
+                    Tesorería para poder registrar el pago.
+                  </p>
+                ) : (
+                  <select
+                    id="gasto-cuenta"
+                    value={state.cuenta_id ?? ''}
+                    onChange={(e) =>
+                      setState({
+                        ...state,
+                        cuenta_id: e.target.value === '' ? null : Number(e.target.value),
+                      })
+                    }
+                    disabled={pending}
+                    aria-invalid={!!errors.cuenta_id}
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <option value="">— Elegí cuenta —</option>
+                    {cuentas.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre}
+                        {c.detalle ? ` (${c.detalle})` : ''}
+                        {c.es_caja_fisica ? ' · caja' : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {errors.cuenta_id && (
+                  <p role="alert" className="text-xs text-destructive">{errors.cuenta_id}</p>
+                )}
+                {cuentaSel?.es_caja_fisica && !cajaQuery.data && (
+                  <p className="text-xs text-destructive">
+                    No hay caja abierta. Abrila primero desde Caja para pagar
+                    desde la cuenta de caja.
                   </p>
                 )}
-              </div>
-
-              {/* Selector de cuenta */}
-              <div className="space-y-1">
-                <Label htmlFor="gasto-cuenta">Cuenta de origen (opcional)</Label>
-                <select
-                  id="gasto-cuenta"
-                  value={state.cuenta_id ?? ''}
-                  onChange={(e) =>
-                    setState({
-                      ...state,
-                      cuenta_id: e.target.value === '' ? null : Number(e.target.value),
-                    })
-                  }
-                  disabled={pending}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <option value="">— Seleccionar cuenta —</option>
-                  {cuentas.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nombre} {c.detalle ? `(${c.detalle})` : ''}
-                    </option>
-                  ))}
-                </select>
               </div>
 
               <div className="space-y-1">

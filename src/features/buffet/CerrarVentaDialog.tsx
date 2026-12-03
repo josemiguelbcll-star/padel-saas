@@ -15,13 +15,17 @@ import type { Jugador, MedioPago, Venta } from '@/types/database';
 import { useJugadores } from '@/features/reservas/hooks/useJugadores';
 import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
 import { useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/lib/supabase';
 import {
   useCerrarVenta,
   type CerrarVentaItem,
   type CerrarVentaPagoItem,
 } from './hooks/useCerrarVenta';
-import type { BuffetMesa } from './hooks/useMesasBuffet';
+import {
+  mesaCobrado,
+  mesaPendiente,
+  useCerrarMesa,
+  type BuffetMesa,
+} from './hooks/useMesasBuffet';
 import type { VentaItemEnriquecido } from './VentaActual';
 import { mapCuentaTipoToMedio } from './cuentaMedios';
 import {
@@ -45,15 +49,6 @@ const currencyFmt = new Intl.NumberFormat('es-AR', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-
-const MEDIOS_PAGO_LIST: readonly MedioPago[] = [
-  'efectivo',
-  'transferencia',
-  'mp',
-  'tarjeta',
-  'cuenta_corriente',
-  'otro',
-] as const;
 
 const MEDIO_PAGO_LABEL: Record<MedioPago, string> = {
   efectivo: 'Efectivo',
@@ -105,7 +100,7 @@ export interface CerrarVentaDialogProps {
  * Componente interactivo para buscar y escribir el nombre de un jugador
  * en tiempo real sin usar un selector estático HTML.
  */
-function JugadorSearchInput({
+export function JugadorSearchInput({
   jugador,
   onSelect,
   jugadores,
@@ -272,6 +267,16 @@ function CerrarVentaBody({
 }: CerrarVentaBodyProps) {
   const queryClient = useQueryClient();
 
+  // ── Abonos previos de la mesa (0188) ──────────────────────────────
+  // La mesa puede tener buffet_mesa_cobros: la venta se crea por el
+  // TOTAL pero solo se cobra el SALDO RESTANTE. Toda la lógica de
+  // personas/pagos trabaja sobre `totalACobrar` (pendiente), no sobre
+  // el total de consumos.
+  const abonado = mesa ? mesaCobrado(mesa) : 0;
+  const pendiente = mesa ? mesaPendiente(mesa) : total;
+  const totalACobrar = pendiente;
+  const mesaYaPaga = mesa !== null && pendiente <= 0.01;
+
   // Siempre se puede dividir entre personas (1 o más) o usar pago único
   const [esPagoMixto, setEsPagoMixto] = useState<boolean>(() => {
     return !!mesa || items.length > 1;
@@ -318,7 +323,7 @@ function CerrarVentaBody({
 
   // Lista de Personas / Pagadores en modo dividido (arranca en Efectivo)
   const [personas, setPersonas] = useState<PersonaCobro[]>(() => {
-    const halves = calcularPartesIguales(total, 2);
+    const halves = calcularPartesIguales(totalACobrar, 2);
 
     const p1Jugador = mesaJugadorMatch;
     const p1Tipo: TipoPersonaPago = p1Jugador ? 'jugador' : mesa?.nombre ? 'invitado' : 'general';
@@ -356,7 +361,7 @@ function CerrarVentaBody({
       const defCaja = cuentaEfectivo ?? cuentasActivas[0];
       if (selectedCuentaId === null && defCaja) {
         setSelectedCuentaId(defCaja.id);
-        setMedio(mapCuentaTipoToMedio(defCaja.tipo));
+        setMedio(mapCuentaTipoToMedio(defCaja));
       }
 
       setPersonas((prev) => {
@@ -364,7 +369,7 @@ function CerrarVentaBody({
           if (p.cuentaId) return p;
           return {
             ...p,
-            medioPago: defCaja ? mapCuentaTipoToMedio(defCaja.tipo) : 'efectivo',
+            medioPago: defCaja ? mapCuentaTipoToMedio(defCaja) : 'efectivo',
             cuentaId: defCaja ? defCaja.id : null,
           };
         });
@@ -386,7 +391,8 @@ function CerrarVentaBody({
   }, [mesaJugadorMatch]);
 
   const cerrarMutation = useCerrarVenta();
-  const isPending = cerrarMutation.isPending;
+  const cerrarMesaMutation = useCerrarMesa();
+  const isPending = cerrarMutation.isPending || cerrarMesaMutation.isPending;
 
   // ── Cálculo del monto de cada persona según su modalidad ────────────
   function getMontoPersona(p: PersonaCobro): number {
@@ -404,7 +410,7 @@ function CerrarVentaBody({
     return personas.reduce((acc, p) => acc + getMontoPersona(p), 0);
   }, [personas, items]);
 
-  const diferencia = Number((total - sumaPartes).toFixed(2));
+  const diferencia = Number((totalACobrar - sumaPartes).toFixed(2));
   const totalExacto = Math.abs(diferencia) < 0.01;
 
   // Conteo de productos asignados entre todos
@@ -428,7 +434,7 @@ function CerrarVentaBody({
       .filter((p) => p.id !== personaId)
       .reduce((acc, p) => acc + getMontoPersona(p), 0);
 
-    const restante = Math.max(0, Number((total - sumaOtras).toFixed(2)));
+    const restante = Math.max(0, Number((totalACobrar - sumaOtras).toFixed(2)));
     setPersonas((prev) =>
       prev.map((p) =>
         p.id === personaId
@@ -440,7 +446,7 @@ function CerrarVentaBody({
 
   function handleDividirEnPartes(n: number) {
     if (n < 1) return;
-    const montos = calcularPartesIguales(total, n);
+    const montos = calcularPartesIguales(totalACobrar, n);
     const defCaja = cuentaEfectivo ?? cuentasActivas[0];
 
     setPersonas((prev) => {
@@ -462,7 +468,7 @@ function CerrarVentaBody({
             modalidad: 'monto',
             productosAsignados: {},
             montoManual: montos[i]?.toString() ?? '0',
-            medioPago: defCaja ? mapCuentaTipoToMedio(defCaja.tipo) : 'efectivo',
+            medioPago: defCaja ? mapCuentaTipoToMedio(defCaja) : 'efectivo',
             cuentaId: defCaja ? defCaja.id : null,
           });
         }
@@ -473,7 +479,7 @@ function CerrarVentaBody({
 
   function handleDividirPartesIguales() {
     if (personas.length === 0) return;
-    const montos = calcularPartesIguales(total, personas.length);
+    const montos = calcularPartesIguales(totalACobrar, personas.length);
     setPersonas((prev) =>
       prev.map((p, idx) => ({
         ...p,
@@ -498,7 +504,7 @@ function CerrarVentaBody({
         modalidad: items.length > 1 ? 'productos' : 'monto',
         productosAsignados: {},
         montoManual: restante > 0 ? restante.toString() : '',
-        medioPago: defCaja ? mapCuentaTipoToMedio(defCaja.tipo) : 'efectivo',
+        medioPago: defCaja ? mapCuentaTipoToMedio(defCaja) : 'efectivo',
         cuentaId: defCaja ? defCaja.id : null,
       },
     ]);
@@ -524,6 +530,28 @@ function CerrarVentaBody({
 
     if (items.length === 0) {
       setError('No hay productos cargados para cobrar.');
+      return;
+    }
+
+    // Mesa ya paga por abonos previos → cierre directo sin cobro.
+    if (mesaYaPaga && mesa) {
+      try {
+        const venta = await cerrarMesaMutation.mutateAsync({
+          mesaId: mesa.id,
+          medioPago: null,
+          cuentaId: null,
+          observaciones: obs.trim() === '' ? null : obs.trim(),
+          jugadorId: null,
+          pagos: null,
+        });
+        onSuccess(venta);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'No pudimos cerrar la mesa.',
+        );
+      }
       return;
     }
 
@@ -614,29 +642,22 @@ function CerrarVentaBody({
       const primerJugadorId = personas.find((p) => p.tipo === 'jugador')?.jugador?.id ?? null;
 
       try {
-        const venta = await cerrarMutation.mutateAsync({
-          items: rpcItems,
-          medio_pago: 'mixto',
-          observaciones: obsFinal,
-          jugador_id: primerJugadorId,
-          pagos: rpcPagos,
-        });
-
-        if (mesa) {
-          const { error: mesaErr } = await supabase
-            .from('buffet_mesas')
-            .update({
-              abierta: false,
-              cerrada_at: new Date().toISOString(),
-              venta_id: venta.id,
+        const venta = mesa
+          ? await cerrarMesaMutation.mutateAsync({
+              mesaId: mesa.id,
+              medioPago: 'mixto',
+              cuentaId: null,
+              observaciones: obsFinal,
+              jugadorId: primerJugadorId,
+              pagos: rpcPagos,
             })
-            .eq('id', mesa.id);
-
-          if (mesaErr) {
-            console.error('Error cerrando mesa:', mesaErr);
-          }
-          void queryClient.invalidateQueries({ queryKey: ['buffet-mesas'] });
-        }
+          : await cerrarMutation.mutateAsync({
+              items: rpcItems,
+              medio_pago: 'mixto',
+              observaciones: obsFinal,
+              jugador_id: primerJugadorId,
+              pagos: rpcPagos,
+            });
 
         // Invalidar inmediatamente consultas de caja para reflejar los cobros
         void queryClient.invalidateQueries({ queryKey: ['caja'] });
@@ -672,30 +693,29 @@ function CerrarVentaBody({
       const obsFinal = [obs.trim() || null, personaNota].filter(Boolean).join('\n');
 
       try {
-        const venta = await cerrarMutation.mutateAsync({
-          items: rpcItems,
-          medio_pago: medio,
-          cuenta_id: selectedCuentaId ?? null,
-          observaciones: obsFinal.trim() === '' ? null : obsFinal,
-          jugador_id: singlePersonaTipo === 'jugador' ? singleJugador?.id ?? null : null,
-          pagos: null,
-        });
-
-        if (mesa) {
-          const { error: mesaErr } = await supabase
-            .from('buffet_mesas')
-            .update({
-              abierta: false,
-              cerrada_at: new Date().toISOString(),
-              venta_id: venta.id,
+        const venta = mesa
+          ? await cerrarMesaMutation.mutateAsync({
+              mesaId: mesa.id,
+              medioPago: medio,
+              cuentaId: selectedCuentaId ?? null,
+              observaciones: obsFinal.trim() === '' ? null : obsFinal,
+              jugadorId:
+                singlePersonaTipo === 'jugador'
+                  ? singleJugador?.id ?? null
+                  : null,
+              pagos: null,
             })
-            .eq('id', mesa.id);
-
-          if (mesaErr) {
-            console.error('Error cerrando mesa:', mesaErr);
-          }
-          void queryClient.invalidateQueries({ queryKey: ['buffet-mesas'] });
-        }
+          : await cerrarMutation.mutateAsync({
+              items: rpcItems,
+              medio_pago: medio,
+              cuenta_id: selectedCuentaId ?? null,
+              observaciones: obsFinal.trim() === '' ? null : obsFinal,
+              jugador_id:
+                singlePersonaTipo === 'jugador'
+                  ? singleJugador?.id ?? null
+                  : null,
+              pagos: null,
+            });
 
         // Invalidar inmediatamente consultas de caja para reflejar los cobros
         void queryClient.invalidateQueries({ queryKey: ['caja'] });
@@ -762,6 +782,31 @@ function CerrarVentaBody({
           ))}
         </div>
 
+        {/* Abonos previos de la mesa (0188) */}
+        {mesa && abonado > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs">
+            <span className="text-muted-foreground">
+              Ya abonado:{' '}
+              <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">
+                {currencyFmt.format(abonado)}
+              </strong>
+            </span>
+            <span className="text-muted-foreground">
+              Restante a cobrar:{' '}
+              <strong className="text-amber-600 dark:text-amber-400 tabular-nums">
+                {currencyFmt.format(pendiente)}
+              </strong>
+            </span>
+          </div>
+        )}
+
+        {mesaYaPaga ? (
+          <div className="rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm text-foreground">
+            <CheckCircle2 className="mr-1.5 inline h-4 w-4 text-emerald-600" />
+            La mesa ya está paga: se cerrará sin registrar un cobro nuevo.
+          </div>
+        ) : (
+          <>
         {/* Selector de modo principal */}
         <div className="grid grid-cols-2 rounded-lg bg-muted p-1 text-xs gap-1">
           <button
@@ -905,7 +950,7 @@ function CerrarVentaBody({
                 const sumaOtras = personas
                   .filter((x) => x.id !== p.id)
                   .reduce((acc, x) => acc + getMontoPersona(x), 0);
-                const faltaParaEsta = Math.max(0, Number((total - sumaOtras).toFixed(2)));
+                const faltaParaEsta = Math.max(0, Number((totalACobrar - sumaOtras).toFixed(2)));
                 const puedeCompletar =
                   p.modalidad === 'monto' &&
                   faltaParaEsta > 0 &&
@@ -1191,7 +1236,7 @@ function CerrarVentaBody({
                             const cid = Number(val.replace('cuenta_', ''));
                             const c = cuentasActivas.find((acc) => acc.id === cid);
                             handleUpdatePersona(p.id, {
-                              medioPago: c ? mapCuentaTipoToMedio(c.tipo) : 'otro',
+                              medioPago: c ? mapCuentaTipoToMedio(c) : 'otro',
                               cuentaId: cid,
                             });
                           } else {
@@ -1215,13 +1260,8 @@ function CerrarVentaBody({
                             ))}
                           </optgroup>
                         )}
-                        <optgroup label="Otros medios">
+                        <optgroup label="Otras opciones">
                           <option value="cc">👤 Cuenta Corriente (Cliente)</option>
-                          {MEDIOS_PAGO_LIST.filter((m) => m !== 'cuenta_corriente').map((m) => (
-                            <option key={m} value={`medio_${m}`}>
-                              {MEDIO_PAGO_LABEL[m]} (General)
-                            </option>
-                          ))}
                         </optgroup>
                       </select>
                     </div>
@@ -1241,7 +1281,7 @@ function CerrarVentaBody({
               <div className="flex justify-between items-center text-muted-foreground min-w-0">
                 <span>Total asignado:</span>
                 <span className="font-semibold text-foreground tabular-nums shrink-0">
-                  {currencyFmt.format(sumaPartes)} / {currencyFmt.format(total)}
+                  {currencyFmt.format(sumaPartes)} / {currencyFmt.format(totalACobrar)}
                 </span>
               </div>
 
@@ -1293,7 +1333,7 @@ function CerrarVentaBody({
                         type="button"
                         onClick={() => {
                           setSelectedCuentaId(c.id);
-                          setMedio(mapCuentaTipoToMedio(c.tipo));
+                          setMedio(mapCuentaTipoToMedio(c));
                         }}
                         disabled={isPending}
                         aria-pressed={isSelected}
@@ -1353,29 +1393,42 @@ function CerrarVentaBody({
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                  {MEDIOS_PAGO_LIST.map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => {
-                        setMedio(m);
-                        if (m === 'cuenta_corriente') setSinglePersonaTipo('jugador');
-                      }}
-                      disabled={isPending}
-                      aria-pressed={medio === m}
+                <div className="space-y-2">
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                    No hay cuentas cargadas en Tesorería — el cobro solo puede
+                    ir a Cuenta Corriente de un jugador. Cargá las cuentas del
+                    club en Configuración → Tesorería.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCuentaId(null);
+                      setMedio('cuenta_corriente');
+                      setSinglePersonaTipo('jugador');
+                    }}
+                    disabled={isPending}
+                    aria-pressed={medio === 'cuenta_corriente'}
+                    className={cn(
+                      'w-full rounded-md border p-2 text-xs font-medium transition-all flex flex-col items-start gap-1 text-left min-w-0',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+                      'disabled:cursor-not-allowed disabled:opacity-50',
+                      medio === 'cuenta_corriente'
+                        ? 'border-primary bg-primary text-primary-foreground font-semibold shadow-xs'
+                        : 'border-border bg-background text-foreground hover:bg-muted',
+                    )}
+                  >
+                    <span className="truncate w-full font-medium">Cuenta Corriente</span>
+                    <span
                       className={cn(
-                        'rounded-md border px-2.5 py-2 text-xs font-medium transition-colors text-center truncate min-w-0',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
-                        'disabled:cursor-not-allowed disabled:opacity-50',
-                        medio === m
-                          ? 'border-primary bg-primary text-primary-foreground font-semibold shadow-sm'
-                          : 'border-border bg-background text-foreground hover:bg-muted',
+                        'text-[9px] px-1 py-0.5 rounded font-normal uppercase tracking-wider',
+                        medio === 'cuenta_corriente'
+                          ? 'bg-primary-foreground/20 text-primary-foreground'
+                          : 'bg-muted text-muted-foreground',
                       )}
                     >
-                      {MEDIO_PAGO_LABEL[m]}
-                    </button>
-                  ))}
+                      Cliente
+                    </span>
+                  </button>
                 </div>
               )}
             </div>
@@ -1472,6 +1525,8 @@ function CerrarVentaBody({
             </div>
           </div>
         )}
+          </>
+        )}
 
         {/* Observaciones (opcional) */}
         <div className="space-y-1.5">
@@ -1511,15 +1566,17 @@ function CerrarVentaBody({
           </Button>
           <Button
             type="submit"
-            disabled={isPending || (esPagoMixto && !totalExacto)}
+            disabled={isPending || (!mesaYaPaga && esPagoMixto && !totalExacto)}
             size="sm"
             className="w-full sm:w-auto gap-1.5"
           >
             {isPending
               ? 'Procesando…'
-              : mesa
-                ? `Cobrar y cerrar ${mesa.nombre}`
-                : `Cobrar ${currencyFmt.format(total)}`}
+              : mesaYaPaga
+                ? `Cerrar ${mesa?.nombre ?? 'mesa'}`
+                : mesa
+                  ? `Cobrar y cerrar ${mesa.nombre}`
+                  : `Cobrar ${currencyFmt.format(totalACobrar)}`}
           </Button>
         </DialogFooter>
       </form>

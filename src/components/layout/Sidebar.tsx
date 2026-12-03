@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSession } from '@/features/auth';
 import { navItems, type NavItem, type NavSubItem } from './navItems';
@@ -57,7 +57,18 @@ export function SidebarBrand({ collapsed }: { collapsed?: boolean }) {
         collapsed ? 'justify-center px-2' : 'px-6',
       )}
     >
-      <img src="/matchgo_logo.svg" alt="MatchGo" className="h-7 w-auto object-contain" />
+      {/* El wordmark usa navy oscuro: en modo oscuro se cambia por la
+          variante clara del logo (los acentos verde/amarillo se mantienen). */}
+      <img
+        src="/matchgo_logo.svg"
+        alt="MatchGo"
+        className="h-7 w-auto object-contain dark:hidden"
+      />
+      <img
+        src="/matchgo_logo_dark.svg"
+        alt="MatchGo"
+        className="hidden h-7 w-auto object-contain dark:block"
+      />
     </div>
   );
 }
@@ -134,6 +145,25 @@ function SidebarItem({ item, onNavigate, collapsed }: SidebarItemProps) {
   const Icon = item.icon;
   const location = useLocation();
 
+  const tieneSubitems = !!item.children && item.children.length > 0;
+
+  // Si tiene sub-items, el padre solo se marca activo cuando ningún
+  // sub-item matchea la URL actual (sino tendríamos DOS items
+  // resaltados al mismo tiempo). Funciona tanto para sub-items que
+  // difieren por pathname como por querystring.
+  const algunSubItemActivo =
+    tieneSubitems &&
+    item.children!.some((sub) =>
+      subItemMatches(location.pathname, location.search, sub.to),
+    );
+
+  // Dropdown: cerrado por defecto; se abre solo si un sub-item está
+  // activo (deep links) o si el usuario lo despliega con el chevron.
+  const [abierto, setAbierto] = useState(algunSubItemActivo);
+  useEffect(() => {
+    if (algunSubItemActivo) setAbierto(true);
+  }, [algunSubItemActivo]);
+
   if (item.disabled) {
     return (
       <div
@@ -155,50 +185,55 @@ function SidebarItem({ item, onNavigate, collapsed }: SidebarItemProps) {
     );
   }
 
-  const tieneSubitems = !!item.children && item.children.length > 0;
-
-  // Si tiene sub-items, el padre solo se marca activo cuando ningún
-  // sub-item matchea la URL actual (sino tendríamos DOS items
-  // resaltados al mismo tiempo). Funciona tanto para sub-items que
-  // difieren por pathname como por querystring.
-  const algunSubItemActivo =
-    tieneSubitems &&
-    item.children!.some((sub) =>
-      subItemMatches(location.pathname, location.search, sub.to),
-    );
-
   return (
     <>
-      <NavLink
-        to={item.to}
-        end
-        onClick={onNavigate}
-        title={collapsed ? item.label : undefined}
-        className={({ isActive }) =>
-          cn(
-            'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-            collapsed && 'justify-center px-0',
-            isActive && !algunSubItemActivo
-              ? 'bg-primary/10 font-medium text-primary'
-              : 'text-foreground hover:bg-muted',
-          )
-        }
-      >
-        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {!collapsed && <span className="truncate">{item.label}</span>}
-      </NavLink>
+      <div className="flex items-center">
+        <NavLink
+          to={item.to}
+          end
+          onClick={onNavigate}
+          title={collapsed ? item.label : undefined}
+          className={({ isActive }) =>
+            cn(
+              'flex flex-1 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              collapsed && 'justify-center px-0',
+              isActive && !algunSubItemActivo
+                ? 'bg-primary/10 font-medium text-primary'
+                : 'text-foreground hover:bg-muted',
+            )
+          }
+        >
+          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {!collapsed && <span className="truncate">{item.label}</span>}
+        </NavLink>
+        {!collapsed && tieneSubitems && (
+          <button
+            type="button"
+            onClick={() => setAbierto((o) => !o)}
+            aria-expanded={abierto}
+            aria-label={abierto ? `Colapsar ${item.label}` : `Expandir ${item.label}`}
+            className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChevronDown
+              className={cn('h-4 w-4 transition-transform', abierto && 'rotate-180')}
+            />
+          </button>
+        )}
+      </div>
 
       {/* En modo colapsado no mostramos sub-items (no entran en 64px). */}
       {!collapsed && tieneSubitems && (
-        <div className="mt-0.5 space-y-0.5 pl-7">
-          {item.children!.map((sub) => (
-            <SidebarSubItem
-              key={sub.label}
-              sub={sub}
-              onNavigate={onNavigate}
-            />
-          ))}
+        <div className="nav-collapse" data-open={abierto || undefined}>
+          <div className="mt-0.5 space-y-0.5 pl-7">
+            {item.children!.map((sub) => (
+              <SidebarSubItem
+                key={sub.label}
+                sub={sub}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </div>
         </div>
       )}
     </>

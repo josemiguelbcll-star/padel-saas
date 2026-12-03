@@ -17,6 +17,7 @@ import { ClubesList } from './ClubesList';
 import { DetalleClubDialog } from './DetalleClubDialog';
 import { EmailConfigCard } from './EmailConfigCard';
 import { NuevoClubDialog } from './NuevoClubDialog';
+import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { useClubesPlataforma } from './hooks/useClubesPlataforma';
 
 const dineroFmt = new Intl.NumberFormat('es-AR', {
@@ -122,6 +123,7 @@ export function PlataformaPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            <ThemeToggle />
             <div className="hidden text-right sm:block">
               <p className="text-sm font-medium text-foreground">
                 {plataformaAdmin?.nombre ?? '—'}
@@ -280,7 +282,7 @@ export function PlataformaPage() {
 
             <select
               value={orden}
-              onChange={(e) => setOrden(e.target.value as any)}
+              onChange={(e) => setOrden(e.target.value as typeof orden)}
               className="h-9 rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
             >
               <option value="nombre">Ordenar: Nombre A-Z</option>

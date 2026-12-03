@@ -1,12 +1,4 @@
 import {
-  Banknote,
-  Building2,
-  CreditCard,
-  Smartphone,
-  Wallet,
-  type LucideIcon,
-} from 'lucide-react';
-import {
   Bar,
   BarChart,
   CartesianGrid,
@@ -21,10 +13,11 @@ import {
 import { cn } from '@/lib/utils';
 import type { ResumenFinanciero } from './hooks/useResumenFinanciero';
 import {
-  useIngresosPorMedio,
-  type IngresoPorMedio,
-  type MedioPagoIngreso,
-} from './hooks/useIngresosPorMedio';
+  useIngresosPorCuenta,
+  type IngresoPorCuenta,
+} from './hooks/useIngresosPorCuenta';
+import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
+import type { MedioPagoIngreso } from './hooks/useIngresosPorMedio';
 import type { TipoUnidad } from '@/types/database';
 
 const currencyFmt = new Intl.NumberFormat('es-AR', {
@@ -49,31 +42,13 @@ function fmtMoneyCompact(n: number): string {
   return currencyCompactFmt.format(Math.round(n));
 }
 
-// ── Medios de pago: color + label + icono ─────────────────────────────
+// ── Medios de pago (solo para el subtítulo del filtro EERR) ──────────
 const MEDIO_LABEL: Record<MedioPagoIngreso, string> = {
   efectivo: 'Efectivo',
   transferencia: 'Transferencia',
   mp: 'Mercado Pago',
   tarjeta: 'Tarjeta',
   otro: 'Otro',
-};
-
-// Paleta semántica: efectivo verde (físico, "plata cash"), transferencia
-// azul (bancario), MP celeste (su brand), tarjeta púrpura, otro gris.
-const MEDIO_COLOR: Record<MedioPagoIngreso, string> = {
-  efectivo: '#10b981',      // emerald
-  transferencia: '#3b82f6', // blue
-  mp: '#06b6d4',            // cyan (cerca de MP brand)
-  tarjeta: '#a855f7',       // purple
-  otro: '#6b7280',          // gray
-};
-
-const MEDIO_ICON: Record<MedioPagoIngreso, LucideIcon> = {
-  efectivo: Banknote,
-  transferencia: Building2,
-  mp: Smartphone,
-  tarjeta: CreditCard,
-  otro: Wallet,
 };
 
 // Color para top categorías de gasto (sin cambios).
@@ -96,14 +71,29 @@ interface EERRChartsRowProps {
   desde?: string;
   hasta?: string;
   medioPago?: string;
+  /** Cuenta de tesorería seleccionada en el filtro (null = todas). */
+  cuentaId?: number | null;
 }
 
-export function EERRChartsRow({ resumen, anio, mes, desde, hasta, medioPago }: EERRChartsRowProps) {
-  const subtituloCobro = medioPago && medioPago !== 'todos'
-    ? `Filtrado por: ${MEDIO_LABEL[medioPago as MedioPagoIngreso] || medioPago}`
-    : desde && hasta
-      ? `Período ${desde} a ${hasta}`
-      : 'Distribución del mes por medio de pago';
+export function EERRChartsRow({ resumen, anio, mes, desde, hasta, medioPago, cuentaId }: EERRChartsRowProps) {
+  const cuentasQuery = useCuentas();
+  const nombreCuenta =
+    cuentaId != null
+      ? (cuentasQuery.data ?? []).find((c) => c.id === cuentaId)?.nombre
+      : undefined;
+  const filtrosActivos: string[] = [];
+  if (medioPago && medioPago !== 'todos') {
+    filtrosActivos.push(`medio: ${MEDIO_LABEL[medioPago as MedioPagoIngreso] || medioPago}`);
+  }
+  if (nombreCuenta) {
+    filtrosActivos.push(`cuenta: ${nombreCuenta}`);
+  }
+  const subtituloCobro =
+    filtrosActivos.length > 0
+      ? `Filtrado por ${filtrosActivos.join(' · ')}`
+      : desde && hasta
+        ? `Período ${desde} a ${hasta}`
+        : 'Distribución del período por cuenta de tesorería';
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -111,7 +101,14 @@ export function EERRChartsRow({ resumen, anio, mes, desde, hasta, medioPago }: E
         titulo="Cómo se cobró el dinero"
         subtitulo={subtituloCobro}
       >
-        <IngresosPorMedioChart anio={anio} mes={mes} desde={desde} hasta={hasta} medioPago={medioPago} />
+        <IngresosPorCuentaChart
+          anio={anio}
+          mes={mes}
+          desde={desde}
+          hasta={hasta}
+          medioPago={medioPago}
+          cuentaId={cuentaId}
+        />
       </ChartCard>
       <ChartCard
         titulo="Top categorías de gasto"
@@ -144,28 +141,45 @@ function ChartCard({ titulo, subtitulo, children }: ChartCardProps) {
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// Donut: cómo se cobró el dinero por medio de pago
+// Donut: cómo se cobró el dinero POR CUENTA DE TESORERÍA del club.
+// Paleta cíclica para N cuentas (el club define sus propias cuentas).
 // ─────────────────────────────────────────────────────────────────────
 
-function IngresosPorMedioChart({
+const CUENTA_PALETTE = [
+  '#10b981', // emerald
+  '#3b82f6', // blue
+  '#06b6d4', // cyan
+  '#a855f7', // purple
+  '#f59e0b', // amber
+  '#ef4444', // red
+  '#ec4899', // pink
+  '#84cc16', // lime
+  '#f97316', // orange
+  '#6b7280', // gray
+];
+
+function IngresosPorCuentaChart({
   anio,
   mes,
   desde,
   hasta,
   medioPago,
+  cuentaId,
 }: {
   anio: number;
   mes: number;
   desde?: string;
   hasta?: string;
   medioPago?: string;
+  cuentaId?: number | null;
 }) {
-  const query = useIngresosPorMedio({
+  const query = useIngresosPorCuenta({
     anio,
     mes,
     desde,
     hasta,
     medioPago,
+    cuentaId,
   });
 
   if (query.isLoading) {
@@ -176,14 +190,14 @@ function IngresosPorMedioChart({
   }
   const data = query.data;
   if (!data || data.items.length === 0 || data.total <= 0) {
-    return <EstadoVacio mensaje="Sin cobros registrados este mes" />;
+    return <EstadoVacio mensaje="Sin cobros registrados este período" />;
   }
 
-  const chartData = data.items.map((i) => ({
-    medio: i.medio,
+  const chartData = data.items.map((i, idx) => ({
+    clave: i.clave,
     monto: i.monto,
-    label: MEDIO_LABEL[i.medio],
-    fill: MEDIO_COLOR[i.medio],
+    label: i.etiqueta,
+    fill: CUENTA_PALETTE[idx % CUENTA_PALETTE.length] ?? '#6b7280',
   }));
 
   return (
@@ -205,10 +219,10 @@ function IngresosPorMedioChart({
               strokeWidth={2}
             >
               {chartData.map((d) => (
-                <Cell key={d.medio} fill={d.fill} />
+                <Cell key={d.clave} fill={d.fill} />
               ))}
             </Pie>
-            <Tooltip content={<MedioTooltip total={data.total} />} />
+            <Tooltip content={<CuentaTooltip total={data.total} />} />
           </PieChart>
         </ResponsiveContainer>
 
@@ -223,38 +237,48 @@ function IngresosPorMedioChart({
         </div>
       </div>
 
-      {/* Leyenda lateral con monto + % por medio */}
+      {/* Leyenda lateral con monto + % por cuenta */}
       <ul className="col-span-3 space-y-1.5 self-center">
-        {data.items.map((item) => (
-          <LegendItem key={item.medio} item={item} total={data.total} />
+        {data.items.slice(0, 6).map((item, idx) => (
+          <CuentaLegendItem
+            key={item.clave}
+            item={item}
+            total={data.total}
+            color={CUENTA_PALETTE[idx % CUENTA_PALETTE.length] ?? '#6b7280'}
+          />
         ))}
+        {data.items.length > 6 && (
+          <li className="pl-[18px] text-[11px] text-muted-foreground">
+            +{data.items.length - 6} cuenta{data.items.length - 6 === 1 ? '' : 's'} más
+          </li>
+        )}
       </ul>
     </div>
   );
 }
 
-function LegendItem({
+function CuentaLegendItem({
   item,
   total,
+  color,
 }: {
-  item: IngresoPorMedio;
+  item: IngresoPorCuenta;
   total: number;
+  color: string;
 }) {
   const pct = total > 0 ? (item.monto / total) * 100 : 0;
-  const Icon = MEDIO_ICON[item.medio];
-  const color = MEDIO_COLOR[item.medio];
 
   return (
     <li className="space-y-0.5">
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="flex min-w-0 items-center gap-1.5">
-          <Icon
-            className="h-3 w-3 shrink-0"
-            style={{ color }}
+          <span
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{ backgroundColor: color }}
             aria-hidden="true"
           />
-          <span className="truncate font-medium text-foreground">
-            {MEDIO_LABEL[item.medio]}
+          <span className="truncate font-medium text-foreground" title={item.etiqueta}>
+            {item.etiqueta}
           </span>
         </span>
         <span className="shrink-0 tabular-nums text-muted-foreground">
@@ -344,14 +368,14 @@ interface RechartTooltipPayload {
   payload?: Array<{ value?: number; payload?: Record<string, unknown> }>;
 }
 
-function MedioTooltip({
+function CuentaTooltip({
   total,
   ...props
 }: RechartTooltipPayload & { total: number }) {
   if (!props.active || !props.payload || props.payload.length === 0) return null;
   const item = props.payload[0];
   const payload = item?.payload as
-    | { label: string; medio: MedioPagoIngreso; fill: string }
+    | { label: string; clave: string; fill: string }
     | undefined;
   const value = Number(item?.value ?? 0);
   if (!payload) return null;

@@ -64,6 +64,10 @@ export function CerrarCajaDialog({
   const [difAccion, setDifAccion] = useState<'' | 'dejar_en_caja' | 'retirado'>('');
   const [difCuentaId, setDifCuentaId] = useState<number | null>(null);
   const [difMotivo, setDifMotivo] = useState('');
+  // 0190: qué pasa con el efectivo contado (los 3 casos del arqueo)
+  const [contadoAccion, setContadoAccion] = useState<'' | 'pasa' | 'retiro' | 'deposito'>('pasa');
+  const [contadoMontoStr, setContadoMontoStr] = useState('');
+  const [contadoCuentaId, setContadoCuentaId] = useState<number | null>(null);
   const [errors, setErrors] = useState<
     Partial<
       Record<
@@ -72,6 +76,8 @@ export function CerrarCajaDialog({
         | 'difAccion'
         | 'difCuenta'
         | 'difMotivo'
+        | 'contadoMonto'
+        | 'contadoCuenta'
         | 'form',
         string
       >
@@ -88,6 +94,9 @@ export function CerrarCajaDialog({
       setDifAccion('');
       setDifCuentaId(null);
       setDifMotivo('');
+      setContadoAccion('pasa');
+      setContadoMontoStr('');
+      setContadoCuentaId(null);
       setErrors({});
     }
   }, [open]);
@@ -109,6 +118,20 @@ export function CerrarCajaDialog({
   const esSobrante = (diferenciaPreview ?? 0) > 0.01;
   const cuentasActivas = (cuentasQuery.data ?? []).filter((c) => c.activa);
   const cuentasNoCaja = cuentasActivas.filter((c) => !c.es_caja_fisica);
+
+  // 0190: salida del efectivo contado → próxima apertura = contado − salida.
+  const hayContado = contadoNum !== null && contadoNum > 0.005;
+  const salidaMontoNum =
+    contadoMontoStr.trim() === '' || isNaN(Number(contadoMontoStr))
+      ? null
+      : Number(contadoMontoStr);
+  const saleEfectivo =
+    hayContado && contadoAccion !== 'pasa' && contadoAccion !== '';
+  const salidaEfectivo = saleEfectivo
+    ? (salidaMontoNum ?? contadoNum ?? 0)
+    : 0;
+  const proximaApertura =
+    contadoNum !== null ? Math.max(0, contadoNum - salidaEfectivo) : null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -144,6 +167,19 @@ export function CerrarCajaDialog({
         }
       }
     }
+
+    // 0190: validación de la salida del contado.
+    if (saleEfectivo) {
+      if (salidaMontoNum !== null && salidaMontoNum <= 0) {
+        fe2.contadoMonto = 'El monto que sale debe ser mayor a 0.';
+      }
+      if (salidaMontoNum !== null && contadoNum !== null && salidaMontoNum > contadoNum + 0.005) {
+        fe2.contadoMonto = 'No puede superar el efectivo contado.';
+      }
+      if (contadoAccion === 'deposito' && contadoCuentaId === null) {
+        fe2.contadoCuenta = 'Elegí la cuenta donde se deposita.';
+      }
+    }
     if (Object.keys(fe2).length > 0) {
       setErrors(fe2);
       return;
@@ -160,6 +196,10 @@ export function CerrarCajaDialog({
           hayDiferencia && difCuentaId !== null ? difCuentaId : null,
         diferenciaMotivo:
           hayDiferencia && difMotivo.trim() !== '' ? difMotivo.trim() : null,
+        contadoAccion: saleEfectivo ? contadoAccion : 'pasa',
+        contadoMonto: saleEfectivo ? salidaEfectivo : null,
+        contadoCuentaId:
+          saleEfectivo && contadoAccion === 'deposito' ? contadoCuentaId : null,
       });
       onOpenChange(false);
     } catch (err) {
@@ -367,6 +407,133 @@ export function CerrarCajaDialog({
                   </p>
                 )}
               </div>
+            </div>
+          )}
+
+          {/* 0190: qué pasa con el efectivo contado (faltante, cuadrado y
+              sobrante) — pasa a la próxima caja, se retira o se deposita. */}
+          {hayContado && (
+            <div className="space-y-3 rounded-md border border-border bg-muted/30 p-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">
+                  ¿Qué hago con el efectivo contado de{' '}
+                  <strong>{currencyFmt.format(contadoNum ?? 0)}</strong>?
+                </Label>
+                <div className="flex flex-col gap-1.5">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="contado-accion"
+                      checked={contadoAccion === 'pasa'}
+                      onChange={() => setContadoAccion('pasa')}
+                      disabled={pending}
+                    />
+                    Pasa a la próxima caja
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="contado-accion"
+                      checked={contadoAccion === 'retiro'}
+                      onChange={() => setContadoAccion('retiro')}
+                      disabled={pending}
+                    />
+                    Se retira del club
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="contado-accion"
+                      checked={contadoAccion === 'deposito'}
+                      onChange={() => setContadoAccion('deposito')}
+                      disabled={pending}
+                    />
+                    Se deposita a una cuenta
+                  </label>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  {contadoAccion === 'retiro' &&
+                    'Registra un retiro (resta del resultado del club y del saldo de caja).'}
+                  {contadoAccion === 'deposito' &&
+                    'Transfiere el efectivo de caja a la cuenta elegida.'}
+                  {contadoAccion === 'pasa' &&
+                    'Queda en el cajón para la próxima apertura.'}
+                </p>
+              </div>
+
+              {saleEfectivo && (
+                <>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="contado-monto" className="text-xs">
+                      Monto que{' '}
+                      {contadoAccion === 'retiro' ? 'se retira' : 'se deposita'}{' '}
+                      <span className="font-normal text-muted-foreground">
+                        (opcional — si está vacío sale todo)
+                      </span>
+                    </Label>
+                    <Input
+                      id="contado-monto"
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={contadoMontoStr}
+                      onChange={(e) => setContadoMontoStr(e.target.value)}
+                      disabled={pending}
+                      placeholder={contadoNum !== null ? String(contadoNum) : ''}
+                      aria-invalid={!!errors.contadoMonto}
+                    />
+                    {errors.contadoMonto && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {errors.contadoMonto}
+                      </p>
+                    )}
+                  </div>
+
+                  {contadoAccion === 'deposito' && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="contado-cuenta" className="text-xs">
+                        Cuenta destino{' '}
+                        <span className="text-destructive">*</span>
+                      </Label>
+                      <select
+                        id="contado-cuenta"
+                        value={contadoCuentaId ?? ''}
+                        onChange={(e) =>
+                          setContadoCuentaId(
+                            e.target.value === '' ? null : Number(e.target.value),
+                          )
+                        }
+                        disabled={pending}
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <option value="">Elegí cuenta…</option>
+                        {cuentasNoCaja.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.nombre}
+                          </option>
+                        ))}
+                      </select>
+                      {errors.contadoCuenta && (
+                        <p role="alert" className="text-xs text-destructive">
+                          {errors.contadoCuenta}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+
+              <p className="rounded-md bg-background px-2.5 py-1.5 text-xs text-muted-foreground">
+                Para la próxima apertura vas a tener{' '}
+                <strong className="text-foreground tabular-nums">
+                  {proximaApertura !== null
+                    ? currencyFmt.format(proximaApertura)
+                    : '—'}
+                </strong>
+                {contadoAccion === 'pasa'
+                  ? ' en el cajón.'
+                  : ` en el cajón${saleEfectivo ? ` (${currencyFmt.format(salidaEfectivo)} ${contadoAccion === 'retiro' ? 'retirado' : 'depositado'})` : ''}.`}
+              </p>
             </div>
           )}
 

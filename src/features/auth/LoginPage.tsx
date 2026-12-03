@@ -13,6 +13,7 @@ import { SessionFetchErrorScreen } from './SessionFetchErrorScreen';
 import { UsuarioDesactivadoScreen } from './UsuarioDesactivadoScreen';
 import { ClubBloqueadoScreen } from './ClubBloqueadoScreen';
 import { mapAuthError } from './authErrors';
+import { ThemeToggle } from '@/components/layout/ThemeToggle';
 
 const loginSchema = z.object({
   email: z
@@ -160,22 +161,34 @@ export function LoginPage() {
       });
       if (error) throw error;
       setRecoverySent(true);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[LoginPage] Error recovery:', err);
-      setRecoveryError(err.message || 'Error al enviar las instrucciones. Intentá de nuevo.');
+      setRecoveryError(
+        err instanceof Error
+          ? err.message
+          : 'Error al enviar las instrucciones. Intentá de nuevo.',
+      );
     } finally {
       setRecoverySubmitting(false);
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <div className="relative flex min-h-screen items-center justify-center bg-background p-4">
+      <div className="absolute right-4 top-4">
+        <ThemeToggle />
+      </div>
       <div className="w-full max-w-sm space-y-6 rounded-lg border bg-card p-8 shadow-sm">
         <div className="space-y-4 text-center">
           <img
             src="/assets/matchgo_logo.svg"
             alt="MatchGo"
-            className="mx-auto h-12 w-auto"
+            className="mx-auto h-12 w-auto dark:hidden"
+          />
+          <img
+            src="/assets/matchgo_logo_dark.svg"
+            alt="MatchGo"
+            className="mx-auto hidden h-12 w-auto dark:block"
           />
           
           {mode === 'login' ? (
@@ -288,7 +301,7 @@ export function LoginPage() {
           <form onSubmit={handleRecoverySubmit} className="space-y-4" noValidate>
             {recoverySent ? (
               <div className="space-y-4 text-center">
-                <div className="rounded-md border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+                <div className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-700 dark:text-emerald-300">
                   Hemos enviado un enlace de recuperación a <strong>{recoveryEmail}</strong>. Por favor, revisá tu bandeja de entrada.
                 </div>
                 <Button
