@@ -4,6 +4,7 @@ import {
   CircleDashed,
   Coins,
   Download,
+  FileSpreadsheet,
   Layers,
   Package,
   Pencil,
@@ -277,6 +278,82 @@ export function CatalogoTab() {
     doc.save(`planilla_conteo_inventario_${y}_${m}_${d}.pdf`);
   }
 
+  // Exporta a Excel EXACTAMENTE lo que muestra la tabla: el array
+  // `productos` ya viene filtrado por línea/categoría/estado/stock/
+  // costo/búsqueda/alertas, así que el archivo refleja lo visible.
+  async function handleExportExcel() {
+    if (productos.length === 0) return;
+    const XLSX = await import('xlsx');
+    const estadoLabel: Record<EstadoStock, string> = {
+      sin_stock: 'Sin stock',
+      bajo: 'Stock bajo',
+      ok: 'OK',
+    };
+    const filas = productos.map((p) => [
+      p.nombre,
+      p.linea === 'buffet' ? 'Buffet' : 'Shop',
+      p.categoria,
+      p.codigo ?? '',
+      p.talla ?? '',
+      p.color ?? '',
+      p.precio,
+      p.costo ?? '',
+      p.stock_actual,
+      p.stock_minimo,
+      p.costo === null ? '' : p.stock_actual * p.costo,
+      p.activo ? 'Activo' : 'Inactivo',
+      estadoLabel[estadoDe(p)],
+    ]);
+    const ws = XLSX.utils.aoa_to_sheet([
+      [
+        'Producto',
+        'Línea',
+        'Categoría',
+        'Código',
+        'Talle',
+        'Color',
+        'Precio',
+        'Costo',
+        'Stock',
+        'Stock mínimo',
+        'Valor en stock',
+        'Estado',
+        'Alerta',
+      ],
+      ...filas,
+    ]);
+    ws['!cols'] = [
+      { wch: 32 },
+      { wch: 10 },
+      { wch: 14 },
+      { wch: 14 },
+      { wch: 8 },
+      { wch: 10 },
+      { wch: 12 },
+      { wch: 12 },
+      { wch: 8 },
+      { wch: 11 },
+      { wch: 14 },
+      { wch: 10 },
+      { wch: 10 },
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Inventario');
+    const buffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer;
+    const blob = new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const y = new Date().getFullYear();
+    const m = String(new Date().getMonth() + 1).padStart(2, '0');
+    const d = String(new Date().getDate()).padStart(2, '0');
+    a.href = url;
+    a.download = `inventario_${y}_${m}_${d}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-5">
       {/* ── KPIs hero ────────────────────────────────────────────── */}
@@ -348,6 +425,7 @@ export function CatalogoTab() {
         categoriasDisponibles={categoriasDisponibles}
         onExportValued={handleExportValuedPdf}
         onExportCount={handleExportCountPdf}
+        onExportExcel={handleExportExcel}
         hayDatos={productos.length > 0}
         canEdit={canEdit}
         onCrearProducto={handleCrearProducto}
@@ -595,6 +673,7 @@ interface FiltrosBarProps {
   categoriasDisponibles: string[];
   onExportValued: () => void;
   onExportCount: () => void;
+  onExportExcel: () => void;
   hayDatos: boolean;
   canEdit: boolean;
   onCrearProducto: () => void;
@@ -606,6 +685,7 @@ function FiltrosBar({
   categoriasDisponibles,
   onExportValued,
   onExportCount,
+  onExportExcel,
   hayDatos,
   canEdit,
   onCrearProducto,
@@ -741,6 +821,15 @@ function FiltrosBar({
               >
                 <Download className="h-3.5 w-3.5" />
                 Planilla
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={onExportExcel}
+                className="h-8 gap-1 text-xs bg-sky-600 hover:bg-sky-700 text-white border-none shadow-sm dark:bg-sky-700 dark:hover:bg-sky-600"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" />
+                Excel
               </Button>
             </>
           )}
