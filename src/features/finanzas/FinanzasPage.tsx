@@ -19,6 +19,7 @@ import { EERRChartsRow } from './EERRChartsRow';
 import { EERRTable, type DrillKey } from './EERRTable';
 import { DrillDownPanel } from './DrillDownPanel';
 import { RetirosSection } from './RetirosSection';
+import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
 
 const mesFmt = new Intl.DateTimeFormat('es-AR', {
   month: 'long',
@@ -60,6 +61,9 @@ export function FinanzasPage() {
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
   const [filtroMedioPago, setFiltroMedioPago] = useState<string>('todos');
+  // Cuenta de tesorería para el gráfico "Cómo se cobró" (null = todas).
+  const [filtroCuentaId, setFiltroCuentaId] = useState<number | null>(null);
+  const cuentasQuery = useCuentas();
 
   // Comparativo: hook actual + mes anterior.
   const queryActual = useResumenFinanciero(
@@ -254,7 +258,7 @@ export function FinanzasPage() {
 
       // 0187: líneas post-resultado-neto
       addConceptRow('  Otros ingresos (caja)', actual.otros_ingresos_arqueo ?? 0, anterior ? (anterior.otros_ingresos_arqueo ?? 0) : null, false, false, true);
-      addConceptRow('− Retiros del dueño', -(actual.retiros_total ?? 0), anterior ? -(anterior.retiros_total ?? 0) : null, false, false, true);
+      addConceptRow('− Retiros', -(actual.retiros_total ?? 0), anterior ? -(anterior.retiros_total ?? 0) : null, false, false, true);
       addConceptRow('= RESULTADO FINAL DEL CLUB', actual.resultado_final ?? actual.resultado_neto, anterior ? (anterior.resultado_final ?? anterior.resultado_neto) : null, true);
 
       autoTable(doc, {
@@ -535,9 +539,29 @@ export function FinanzasPage() {
               <option value="otro">Otro</option>
             </select>
           </div>
+
+          {/* Filtro por Cuenta de tesorería (gráfico "Cómo se cobró") */}
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span>Cuenta:</span>
+            <select
+              value={filtroCuentaId ?? ''}
+              onChange={(e) =>
+                setFiltroCuentaId(e.target.value === '' ? null : Number(e.target.value))
+              }
+              className="h-8 max-w-[220px] rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            >
+              <option value="">Todas las cuentas</option>
+              {(cuentasQuery.data ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                  {c.activa ? '' : ' (inactiva)'}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
-        {(modoPeriodo === 'rango' || filtroMedioPago !== 'todos') && (
+        {(modoPeriodo === 'rango' || filtroMedioPago !== 'todos' || filtroCuentaId !== null) && (
           <Button
             type="button"
             variant="ghost"
@@ -547,6 +571,7 @@ export function FinanzasPage() {
               setFechaDesde('');
               setFechaHasta('');
               setFiltroMedioPago('todos');
+              setFiltroCuentaId(null);
             }}
             className="h-8 text-xs text-muted-foreground hover:text-foreground"
           >
@@ -589,6 +614,7 @@ export function FinanzasPage() {
             desde={modoPeriodo === 'rango' ? fechaDesde : undefined}
             hasta={modoPeriodo === 'rango' ? fechaHasta : undefined}
             medioPago={filtroMedioPago}
+            cuentaId={filtroCuentaId}
           />
 
           {/* ── Tabla EERR con comparativo + drill ──────────────────── */}

@@ -167,6 +167,10 @@ export interface TurnoCaja {
   efectivo_contado: number | null;
   diferencia: number | null;
   observaciones_cierre: string | null;
+  /** 0190: efectivo que salió del cajón al cerrar (retiro/depósito). */
+  salida_efectivo?: number | null;
+  salida_efectivo_accion?: 'pasa' | 'retiro' | 'deposito' | null;
+  salida_efectivo_cuenta_id?: number | null;
 }
 
 // ============================================================================

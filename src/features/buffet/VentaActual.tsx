@@ -1,6 +1,7 @@
-import { Minus, Plus, ShoppingCart } from 'lucide-react';
+import { Banknote, Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { ProductoConStock } from '@/types/database';
+import type { BuffetMesaCobro } from './hooks/useMesasBuffet';
 
 const currencyFmt = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -31,6 +32,16 @@ interface VentaActualProps {
    * doble-contaría lo ya cargado en la mesa).
    */
   descuentaAlAgregar?: boolean;
+  /**
+   * Modo mesa con abonos (0188): si se provee `onCobrar`, se muestra el
+   * resumen abonado/pendiente, el botón Cobrar y la lista de abonos.
+   */
+  cobros?: BuffetMesaCobro[];
+  abonado?: number;
+  pendiente?: number;
+  onCobrar?: () => void;
+  onAnularCobro?: (cobroId: number) => void;
+  anulandoCobro?: boolean;
 }
 
 /**
@@ -53,6 +64,12 @@ export function VentaActual({
   onCerrarVacia,
   readOnly,
   descuentaAlAgregar = false,
+  cobros,
+  abonado,
+  pendiente,
+  onCobrar,
+  onAnularCobro,
+  anulandoCobro,
 }: VentaActualProps) {
   const vacio = items.length === 0;
 
@@ -147,6 +164,87 @@ export function VentaActual({
             </span>
           </div>
 
+          {/* Abonos de la mesa (0188): lo ya cobrado impacta caja en el
+              momento; el cierre solo cobra el saldo restante. */}
+          {onCobrar && abonado !== undefined && pendiente !== undefined && (
+            <div className="space-y-2 rounded-md border border-border bg-muted/20 p-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">
+                  Abonado{' '}
+                  <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">
+                    {currencyFmt.format(abonado)}
+                  </strong>
+                </span>
+                <span className="text-muted-foreground">
+                  Pendiente{' '}
+                  <strong
+                    className={`tabular-nums ${
+                      pendiente > 0.01
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                    }`}
+                  >
+                    {currencyFmt.format(pendiente)}
+                  </strong>
+                </span>
+              </div>
+
+              {!readOnly && pendiente > 0.01 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={onCobrar}
+                  className="w-full"
+                  size="sm"
+                >
+                  <Banknote className="h-3.5 w-3.5" />
+                  Cobrar / Abonar
+                </Button>
+              )}
+
+              {(cobros ?? []).length > 0 && (
+                <ul className="space-y-1 border-t border-border/60 pt-2">
+                  {[...(cobros ?? [])]
+                    .sort((a, b) => b.fecha_hora.localeCompare(a.fecha_hora))
+                    .map((c) => (
+                      <li
+                        key={c.id}
+                        className="flex items-center gap-2 text-[11px]"
+                      >
+                        <span className="shrink-0 tabular-nums text-muted-foreground">
+                          {new Date(c.fecha_hora).toLocaleString('es-AR', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                          {c.medio_pago}
+                          {c.observaciones ? ` · ${c.observaciones}` : ''}
+                        </span>
+                        <span className="shrink-0 font-medium tabular-nums text-foreground">
+                          {currencyFmt.format(Number(c.monto))}
+                        </span>
+                        {!readOnly && onAnularCobro && (
+                          <button
+                            type="button"
+                            onClick={() => onAnularCobro(c.id)}
+                            disabled={anulandoCobro}
+                            aria-label="Anular cobro"
+                            title="Anular cobro (solo si su caja sigue abierta)"
+                            className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                </ul>
+              )}
+            </div>
+          )}
+
           <Button
             type="button"
             onClick={onCerrar}
@@ -154,7 +252,11 @@ export function VentaActual({
             className="w-full"
             size="lg"
           >
-            {readOnly ? 'Solo lectura' : 'Cerrar venta'}
+            {readOnly
+              ? 'Solo lectura'
+              : onCobrar && pendiente !== undefined && pendiente <= 0.01
+                ? 'Cerrar mesa (ya paga)'
+                : 'Cerrar venta'}
           </Button>
         </>
       )}

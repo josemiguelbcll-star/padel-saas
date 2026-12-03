@@ -32,8 +32,9 @@ const fechaFmt = new Intl.DateTimeFormat('es-AR', {
 });
 
 /**
- * Sección "Retiros del dueño" en Finanzas: lista los retiros registrados
- * y permite anularlos (lógico — activo=false, deja de restar en el EERR).
+ * Sección "Retiros" en Finanzas: lista los retiros registrados y permite
+ * anularlos (lógico — activo=false: deja de restar en el EERR y devuelve
+ * el saldo a la cuenta de origen en el libro mayor).
  */
 export function RetirosSection() {
   const { user } = useSession();
@@ -69,12 +70,12 @@ export function RetirosSection() {
         <div>
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
             <HandCoins className="h-4 w-4" />
-            Retiros del dueño
+            Retiros
           </h2>
           <p className="text-xs text-muted-foreground">
             {activos.length} retiro{activos.length === 1 ? '' : 's'} activo
             {activos.length === 1 ? '' : 's'} · {currencyFmt.format(totalMes)} en el mes.
-            Restan en el EERR debajo del Resultado neto.
+            Restan del saldo de la cuenta y del Resultado final del club.
           </p>
         </div>
         {canEdit && (
@@ -143,6 +144,16 @@ export function RetirosSection() {
               </div>
             </li>
           ))}
+          <li className="flex items-center justify-between rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm font-semibold">
+            <span className="text-xs uppercase tracking-wider text-muted-foreground">
+              Total
+            </span>
+            <span className="tabular-nums">
+              {currencyFmt.format(
+                activos.reduce((s, r) => s + Number(r.monto), 0),
+              )}
+            </span>
+          </li>
         </ul>
       )}
 
@@ -159,8 +170,9 @@ export function RetirosSection() {
             <DialogTitle>Anular retiro</DialogTitle>
             <DialogDescription>
               ¿Anular el retiro de {aAnular ? currencyFmt.format(Number(aAnular.monto)) : ''}{' '}
-              ({aAnular?.motivo})? Deja de restar en el estado de resultados.
-              La anulación es lógica — el registro queda en el historial.
+              ({aAnular?.motivo})? Deja de restar del resultado y devuelve el
+              monto al saldo de la cuenta de origen. La anulación es lógica —
+              el registro queda en el historial.
             </DialogDescription>
           </DialogHeader>
           {errorAnular && (

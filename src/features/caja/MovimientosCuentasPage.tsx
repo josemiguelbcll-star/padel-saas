@@ -124,6 +124,7 @@ function inicioMesAR(): string {
 const ORIGEN_LABELS: Record<OrigenMovimientoCuenta, { label: string; badgeClass: string }> = {
   reserva_pago: { label: 'Turno', badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' },
   venta: { label: 'Buffet', badgeClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' },
+  mesa_cobro: { label: 'Abono Mesa', badgeClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20' },
   venta_correccion: { label: 'Corrección de venta', badgeClass: 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20' },
   venta_reversion: { label: 'Anulación buffet', badgeClass: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20' },
   clase_cobro: { label: 'Clase', badgeClass: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20' },
@@ -133,6 +134,7 @@ const ORIGEN_LABELS: Record<OrigenMovimientoCuenta, { label: string; badgeClass:
   caja_manual: { label: 'Caja Manual', badgeClass: 'bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20' },
   transferencia_origen: { label: 'Transferencia Salida', badgeClass: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20' },
   transferencia_destino: { label: 'Transferencia Entrada', badgeClass: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20' },
+  retiro: { label: 'Retiro', badgeClass: 'bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400 border-fuchsia-500/20' },
 };
 
 export function MovimientosCuentasPage() {

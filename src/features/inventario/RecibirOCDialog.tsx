@@ -1397,7 +1397,7 @@ function DestinoPagoSelect({
           const cid = Number(val.replace('cuenta_', ''));
           const cuenta = todasLasCuentas.find((c) => c.id === cid);
           onChange(
-            cuenta ? mapCuentaTipoToMedio(cuenta.tipo) : medioPago,
+            cuenta ? mapCuentaTipoToMedio(cuenta) : medioPago,
             cid,
           );
         } else {

@@ -19,6 +19,7 @@ import { getLogoClubUrl } from '@/lib/clubBrand';
 import { useLiveNotifications } from '@/hooks/useLiveNotifications';
 import { Switch } from '@/components/ui/switch';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
+import { ThemeToggle } from './ThemeToggle';
 
 interface TopbarProps {
   onMenuClick: () => void;
@@ -121,6 +122,9 @@ export function Topbar({ onMenuClick }: TopbarProps) {
 
       {/* Estado de caja — lee el estado real (useCajaAbierta) y linkea a /caja. */}
       <CajaEstadoBadge />
+
+      {/* Tema claro/oscuro */}
+      <ThemeToggle />
 
       {/* Botón de recarga general de datos */}
       <button

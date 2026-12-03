@@ -13,6 +13,25 @@ export const MEDIO_PAGO_LABEL: Record<(typeof MEDIOS_PAGO)[number], string> = {
   mixto: 'Mixto',
 };
 
+/**
+ * Deriva el `medio_pago` (taxonomía fija del modelo) desde la cuenta de
+ * tesorería elegida. Los diálogos de cobro/pago ya no piden "medio de
+ * pago" — el operador elige la CUENTA del club y el medio se deduce:
+ *   caja física / tipo efectivo → 'efectivo' (entra al arqueo)
+ *   billetera virtual          → 'mp'
+ *   banco                      → 'transferencia'
+ *   otro                       → 'otro'
+ */
+export function medioDesdeCuenta(cuenta: {
+  tipo: string;
+  es_caja_fisica?: boolean | null;
+}): (typeof MEDIOS_PAGO)[number] {
+  if (cuenta.es_caja_fisica || cuenta.tipo === 'efectivo') return 'efectivo';
+  if (cuenta.tipo === 'billetera') return 'mp';
+  if (cuenta.tipo === 'banco') return 'transferencia';
+  return 'otro';
+}
+
 /** Mismo enum que el CHECK de anulaciones.motivo_tipo (0048). */
 export const MOTIVOS_ANULACION: readonly MotivoAnulacionTipo[] = [
   'error_monto',

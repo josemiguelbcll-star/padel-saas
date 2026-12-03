@@ -270,12 +270,11 @@ export function EERRTable({ actual, anterior, onDrill }: EERRTableProps) {
               ocultarSiCero
             />
             <FilaConcepto
-              label="− Retiros del dueño"
+              label="− Retiros"
               actual={-(actual.retiros_total ?? 0)}
               anterior={anterior ? -(anterior.retiros_total ?? 0) : null}
               signoBueno="negativo"
               nivel="detalle"
-              ocultarSiCero
             />
             <FilaSubtotal
               label="RESULTADO FINAL DEL CLUB"

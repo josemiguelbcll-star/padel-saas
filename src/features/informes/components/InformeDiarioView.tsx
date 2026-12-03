@@ -9,6 +9,7 @@ import {
 } from '../utils/informeDiario';
 import { useProductosParaReponer } from '@/features/dashboard/hooks/useProductosParaReponer';
 import { useResumenFinanciero } from '@/features/finanzas/hooks/useResumenFinanciero';
+import { MediosCobroChart, MixOcupacionChart } from './InformeCharts';
 
 const fmtNum = new Intl.NumberFormat('es-AR', {
   maximumFractionDigits: 0,
@@ -458,11 +459,14 @@ function SeccionActividad({ informe }: { informe: InformeDiarioData }) {
           </Card>
         ))}
       </div>
+      {totalH > 0 && (
+        <MixOcupacionChart
+          fijosPct={pct(a.turnosFijos.horas)}
+          variablesPct={pct(a.variables.horas)}
+          clasesPct={pct(a.clases.horas)}
+        />
+      )}
       <p className="mt-3 text-[11px]" style={{ color: 'hsl(var(--inf-muted))' }}>
-        Mix de horas ocupadas:{' '}
-        <span style={{ color: 'hsl(var(--inf-ink))' }}>
-          {pct(a.turnosFijos.horas)}% fijos · {pct(a.variables.horas)}% variables · {pct(a.clases.horas)}% clases.
-        </span>{' '}
         Los fijos dan base estable; los variables y las clases son donde está el crecimiento.
       </p>
     </section>
@@ -559,42 +563,17 @@ function SeccionCaja({ informe }: { informe: InformeDiarioData }) {
   const hayContado = jornadasArqueadas.length > 0;
   const cobrosEfectivo =
     informe.porMedio.items.find((m) => m.medio === 'efectivo')?.monto ?? 0;
-  const maxAbs = Math.max(...informe.porMedio.items.map((m) => Math.abs(m.monto)), 1);
-
   return (
     <Card className="p-5" id="sec-caja">
       <Titulo n={2} titulo="Caja y medios de cobro" />
-      <ul className="space-y-2">
-        {informe.porMedio.items.map((m) => {
-          const pct =
-            informe.porMedio.total !== 0
-              ? Math.round((m.monto / Math.abs(informe.porMedio.total)) * 100)
-              : 0;
-          const bar = Math.max(4, (Math.abs(m.monto) / maxAbs) * 100);
-          return (
-            <li key={m.clave} className="grid grid-cols-[7.5rem_1fr_auto] items-center gap-2 text-[11px]">
-              <span>{m.etiqueta}</span>
-              <span className="h-1.5 overflow-hidden rounded-full" style={{ background: 'hsl(var(--inf-line))' }}>
-                <span
-                  className="block h-full rounded-full"
-                  style={{ width: `${bar}%`, background: 'hsl(var(--inf-green-bar))' }}
-                />
-              </span>
-              <span className="tabular-nums">
-                {fmtMoney(m.monto)}{' '}
-                <span style={{ color: 'hsl(var(--inf-muted))' }}>{pct}%</span>
-              </span>
-            </li>
-          );
-        })}
-        <li
-          className="flex items-baseline justify-between border-t pt-2 text-[12px] font-bold"
-          style={{ borderColor: 'hsl(var(--inf-line))' }}
-        >
-          <span>Total cobrado</span>
-          <span className="tabular-nums">{fmtMoney(informe.porMedio.total)}</span>
-        </li>
-      </ul>
+      <MediosCobroChart items={informe.porMedio.items} total={informe.porMedio.total} />
+      <p
+        className="mt-1.5 flex items-baseline justify-between border-t pt-2 text-[12px] font-bold"
+        style={{ borderColor: 'hsl(var(--inf-line))' }}
+      >
+        <span>Total cobrado</span>
+        <span className="tabular-nums">{fmtMoney(informe.porMedio.total)}</span>
+      </p>
 
       <div className="mt-4 rounded-xl bg-muted p-3 text-[11px]">
         <p

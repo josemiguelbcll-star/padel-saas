@@ -36,6 +36,7 @@ const CATEGORIA_CONFIG: Record<CategoriaMovimientoCaja, CategoriaConfig> = {
   cobro_reserva_sena: { Icon: CalendarDays, label: 'Reserva' },
   cobro_reserva_reembolso: { Icon: CalendarDays, label: 'Reserva' },
   cobro_venta: { Icon: Coffee, label: 'Buffet' },
+  cobro_mesa: { Icon: Coffee, label: 'Mesa' },
   cobro_clase: { Icon: GraduationCap, label: 'Clase' },
   manual_retiro: { Icon: TrendingDown, label: 'Manual' },
   manual_pago_proveedor: { Icon: TrendingDown, label: 'Manual' },

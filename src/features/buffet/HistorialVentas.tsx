@@ -177,20 +177,41 @@ export function HistorialVentas() {
       if (ventas.length === 0) return [];
 
       const ventaIds = ventas.map((venta) => venta.id);
-      const [itemsResult, pagosResult] = await Promise.all([
+      const [itemsResult, pagosResult, mesaCobrosResult] = await Promise.all([
         supabase.from('venta_items').select('*').in('venta_id', ventaIds),
         supabase.from('venta_pagos').select('*').in('venta_id', ventaIds),
+        // 0188: los abonos previos de mesas viven en buffet_mesa_cobros —
+        // se muestran junto a los venta_pagos (saldo del cierre) para que
+        // el detalle refleje el cobro total de la venta.
+        supabase
+          .from('buffet_mesa_cobros')
+          .select('id, venta_id, monto, medio_pago, cuenta_id, jugador_id')
+          .in('venta_id', ventaIds),
       ]);
       if (itemsResult.error) throw new Error(mapPostgrestError(itemsResult.error));
       if (pagosResult.error) throw new Error(mapPostgrestError(pagosResult.error));
+      if (mesaCobrosResult.error) throw new Error(mapPostgrestError(mesaCobrosResult.error));
 
       const items = (itemsResult.data ?? []) as unknown as VentaItem[];
       const pagos = (pagosResult.data ?? []) as unknown as VentaPago[];
+      // id negativo para no colisionar con venta_pagos en las keys.
+      const abonosMesa = (
+        (mesaCobrosResult.data ?? []) as Array<{
+          id: number;
+          venta_id: number;
+          monto: number;
+          medio_pago: string;
+          cuenta_id: number | null;
+          jugador_id: number | null;
+        }>
+      ).map((c) => ({ ...c, id: -c.id }));
       return ventas.map((venta) => ({
         ...venta,
         activa: venta.activa !== false,
         items: items.filter((item) => item.venta_id === venta.id),
-        pagos: pagos.filter((pago) => pago.venta_id === venta.id),
+        pagos: [...pagos, ...abonosMesa].filter(
+          (pago) => pago.venta_id === venta.id,
+        ),
       }));
     },
   });
@@ -317,15 +338,31 @@ export function HistorialVentas() {
       if (ventas.length === 0) return;
 
       const ventaIds = ventas.map((venta) => venta.id);
-      const [itemsResult, pagosResult] = await Promise.all([
+      const [itemsResult, pagosResult, mesaCobrosResult] = await Promise.all([
         supabase.from('venta_items').select('*').in('venta_id', ventaIds),
         supabase.from('venta_pagos').select('*').in('venta_id', ventaIds),
+        supabase
+          .from('buffet_mesa_cobros')
+          .select('id, venta_id, monto, medio_pago, cuenta_id, jugador_id')
+          .in('venta_id', ventaIds),
       ]);
       if (itemsResult.error) throw new Error(mapPostgrestError(itemsResult.error));
       if (pagosResult.error) throw new Error(mapPostgrestError(pagosResult.error));
+      if (mesaCobrosResult.error) throw new Error(mapPostgrestError(mesaCobrosResult.error));
 
       const items = (itemsResult.data ?? []) as unknown as VentaItem[];
       const pagos = (pagosResult.data ?? []) as unknown as VentaPago[];
+      const abonosMesa = (
+        (mesaCobrosResult.data ?? []) as Array<{
+          id: number;
+          venta_id: number;
+          monto: number;
+          medio_pago: string;
+          cuenta_id: number | null;
+          jugador_id: number | null;
+        }>
+      ).map((c) => ({ ...c, id: -c.id }));
+      const todosLosPagos = [...pagos, ...abonosMesa];
 
       const esc = (valor: string | number | null | undefined): string =>
         `"${String(valor ?? '').replace(/"/g, '""')}"`;
@@ -341,7 +378,7 @@ export function HistorialVentas() {
       ];
       const rows = ventas.map((venta) => {
         const lineasVenta = items.filter((item) => item.venta_id === venta.id);
-        const pagosVenta = pagos.filter((pago) => pago.venta_id === venta.id);
+        const pagosVenta = todosLosPagos.filter((pago) => pago.venta_id === venta.id);
         const productosTxt = lineasVenta
           .map((item) => `${item.cantidad} x ${item.producto_nombre}`)
           .join(' | ');
@@ -545,7 +582,22 @@ export function HistorialVentas() {
                   <td className="px-3 py-3">
                     {venta.activa && puedeGestionarVentas && (
                       <div className="flex justify-end gap-2">
-                        <Button type="button" size="sm" variant="outline" onClick={() => abrirEdicion(venta)}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          // 0188: las ventas de mesa con abonos previos no
+                          // se corrigen desde acá — los cobros ya impactaron
+                          // caja/cuentas en su momento y fn_corregir_venta
+                          // duplicaría el dinero.
+                          disabled={venta.pagos.some((p) => p.id < 0)}
+                          title={
+                            venta.pagos.some((p) => p.id < 0)
+                              ? 'Esta venta de mesa tiene abonos previos ya cobrados: no se puede corregir desde el historial.'
+                              : undefined
+                          }
+                          onClick={() => abrirEdicion(venta)}
+                        >
                           <Pencil className="mr-1 h-3.5 w-3.5" />
                           Corregir
                         </Button>
@@ -702,7 +754,7 @@ export function HistorialVentas() {
                         const cuenta = todasLasCuentas.find((c) => c.id === cid);
                         actualizarPago(pago.key, {
                           cuentaId: cid,
-                          medioPago: cuenta ? mapCuentaTipoToMedio(cuenta.tipo) : pago.medioPago,
+                          medioPago: cuenta ? mapCuentaTipoToMedio(cuenta) : pago.medioPago,
                         });
                       } else {
                         actualizarPago(pago.key, {

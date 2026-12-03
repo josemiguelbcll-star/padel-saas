@@ -13,6 +13,21 @@
     <!-- Theme color (marino MatchGo) — barra del sistema en Android -->
     <meta name="theme-color" content="#0B1F4D" />
 
+    <!-- Tema oscuro: aplica .dark ANTES del primer paint (anti-flash).
+         Misma clave que src/lib/theme.ts ('matchgo-theme'). -->
+    <script>
+      (function () {
+        try {
+          var t = window.localStorage.getItem('matchgo-theme');
+          var dark =
+            t === 'dark' ||
+            ((t === null || t === 'system') &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
+
     <!-- PWA general -->
     <meta name="mobile-web-app-capable" content="yes" />
     <link rel="manifest" href="/manifest.webmanifest" />

@@ -110,6 +110,8 @@ export function useInformeTurno(
         pagosReserva,
         cobrosClase,
         ventaIds: raw.ventaIds,
+        mesaCobros: raw.mesaCobros,
+        pagosVenta: raw.pagosVenta,
       });
 
       // ── 5. Arqueo de la caja — paridad con fn_cerrar_caja (0183) ──
@@ -132,6 +134,7 @@ export function useInformeTurno(
         efPagosRes,
         efClasesRes,
         efVpRes,
+        efMesaRes,
         movsRes,
         oiRes,
         gasRes,
@@ -148,6 +151,11 @@ export function useInformeTurno(
           .eq('turno_caja_id', turnoCajaId),
         supabase
           .from('venta_pagos')
+          .select('monto, cuenta_id')
+          .eq('turno_caja_id', turnoCajaId),
+        // 0188: abonos de mesas buffet — entran al cajón en el momento.
+        supabase
+          .from('buffet_mesa_cobros')
           .select('monto, cuenta_id')
           .eq('turno_caja_id', turnoCajaId),
         supabase
@@ -177,6 +185,7 @@ export function useInformeTurno(
         efPagosRes,
         efClasesRes,
         efVpRes,
+        efMesaRes,
         movsRes,
         oiRes,
         gasRes,
@@ -209,6 +218,17 @@ export function useInformeTurno(
           }>).filter((v) => enCaja(v.cuenta_id))
         ).map((v) => ({ monto: Number(v.monto_total) }));
       }
+
+      // Abonos de mesas con cuenta caja física → suman a cobrosVentas
+      // (misma regla que fn_cerrar_caja).
+      ventaPagosEfectivo = ventaPagosEfectivo.concat(
+        ((efMesaRes.data ?? []) as Array<{
+          monto: number;
+          cuenta_id: number | null;
+        }>)
+          .filter((c) => enCaja(c.cuenta_id))
+          .map((c) => ({ monto: Number(c.monto) })),
+      );
 
       const suma = (rows: Array<{ monto: number }> | null) =>
         (rows ?? []).reduce((acc, r) => acc + Number(r.monto), 0);

@@ -360,6 +360,8 @@ export function useInformeDia(
         cobros: rawsJornada.flatMap((r) => r.cobros),
         pagosReserva: rawsJornada.flatMap((r) => r.pagosReserva),
         cobrosClase: rawsJornada.flatMap((r) => r.cobrosClase),
+        mesaCobros: rawsJornada.flatMap((r) => r.mesaCobros),
+        pagosVenta: rawsJornada.flatMap((r) => r.pagosVenta),
         ventaIds: [...new Set(rawsJornada.flatMap((r) => r.ventaIds))],
       };
 
@@ -368,6 +370,8 @@ export function useInformeDia(
         pagosReserva: raw.pagosReserva,
         cobrosClase: raw.cobrosClase,
         ventaIds: raw.ventaIds,
+        mesaCobros: raw.mesaCobros,
+        pagosVenta: raw.pagosVenta,
       });
       // Solo cobros ya ocurridos: un pago con fecha futura no cuenta
       // en la facturación del día.

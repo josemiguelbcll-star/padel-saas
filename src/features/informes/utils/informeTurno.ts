@@ -59,7 +59,12 @@ export function normalizarMedio(
 // Cobros normalizados del turno
 // ─────────────────────────────────────────────────────────────────────
 
-export type OrigenCobro = 'reserva' | 'clase' | 'venta' | 'otro_ingreso';
+export type OrigenCobro =
+  | 'reserva'
+  | 'clase'
+  | 'venta'
+  | 'mesa'
+  | 'otro_ingreso';
 
 export interface CobroTurno {
   /** Clave única `${origen}-${id}` para React keys y dedupe. */

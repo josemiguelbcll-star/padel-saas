@@ -7,6 +7,7 @@ export type OrigenMovimientoCuenta =
   | 'reserva_pago'
   | 'clase_cobro'
   | 'venta'
+  | 'mesa_cobro'
   | 'venta_correccion'
   | 'venta_reversion'
   | 'gasto'
@@ -14,7 +15,8 @@ export type OrigenMovimientoCuenta =
   | 'gasto_cuota'
   | 'caja_manual'
   | 'transferencia_origen'
-  | 'transferencia_destino';
+  | 'transferencia_destino'
+  | 'retiro';
 
 export interface MovimientoCuentaItem {
   id: string;

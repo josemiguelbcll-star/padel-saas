@@ -27,26 +27,29 @@ export function CerrarMesaDialog({
 
   const items: VentaItemEnriquecido[] = useMemo(() => {
     if (!mesa) return [];
-    return mesa.consumos.map((c) => {
-      const prodConStock = productos.find((p) => p.id === c.producto.id);
-      return {
-        producto: prodConStock || {
-          id: c.producto.id,
-          nombre: c.producto.nombre,
-          precio: c.producto.precio,
-          costo: c.producto.costo,
-          stock_actual: 0,
-          club_id: mesa.club_id,
-          linea: 'buffet',
-          categoria: 'bebidas',
-          stock_minimo: 0,
-          activo: true,
-          fecha_alta: new Date().toISOString(),
-        },
-        cantidad: c.cantidad,
-        subtotal: c.producto.precio * c.cantidad,
-      };
-    });
+    return mesa.consumos
+      .filter((c) => c.producto !== null)
+      .map((c) => {
+        const prod = c.producto!;
+        const prodConStock = productos.find((p) => p.id === prod.id);
+        return {
+          producto: prodConStock || {
+            id: prod.id,
+            nombre: prod.nombre,
+            precio: prod.precio,
+            costo: prod.costo,
+            stock_actual: 0,
+            club_id: mesa.club_id,
+            linea: 'buffet' as const,
+            categoria: 'bebidas',
+            stock_minimo: 0,
+            activo: true,
+            fecha_alta: new Date().toISOString(),
+          },
+          cantidad: c.cantidad,
+          subtotal: prod.precio * c.cantidad,
+        };
+      });
   }, [mesa, productos]);
 
   const total = useMemo(

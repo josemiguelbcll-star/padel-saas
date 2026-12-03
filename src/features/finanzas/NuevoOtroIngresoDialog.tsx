@@ -11,13 +11,11 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { cn } from '@/lib/utils';
 import { useUnidadesNegocio } from './hooks/useUnidadesNegocio';
 import { useRegistrarOtroIngreso } from './hooks/useRegistrarOtroIngreso';
 import { useCajaAbierta } from '@/features/caja/hooks/useCajaAbierta';
 import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
-import type { MedioPago } from '@/types/database';
-import { MEDIO_PAGO_LABEL, MEDIOS_PAGO } from './finanzasSchemas';
+import { medioDesdeCuenta } from './finanzasSchemas';
 
 export interface NuevoOtroIngresoPrefill {
   unidad_id?: number;
@@ -41,7 +39,6 @@ interface IngresoFormState {
   fecha: string;
   cobrado: boolean;
   fecha_cobro: string;
-  medio_pago: MedioPago;
   cuenta_id: number | null;
   observaciones: string;
 }
@@ -63,7 +60,6 @@ function INITIAL_STATE(): IngresoFormState {
     fecha: hoy,
     cobrado: true,
     fecha_cobro: hoy,
-    medio_pago: 'efectivo',
     cuenta_id: null,
     observaciones: '',
   };
@@ -84,6 +80,7 @@ export function NuevoOtroIngresoDialog({
 
   const isCargarReal = Boolean(prefill?.ingreso_recurrente_id);
   const cuentas = (cuentasQuery.data ?? []).filter((c) => c.activa);
+  const cuentaSel = cuentas.find((c) => c.id === state.cuenta_id) ?? null;
 
   useEffect(() => {
     if (open) {
@@ -127,8 +124,8 @@ export function NuevoOtroIngresoDialog({
       if (!state.fecha_cobro) {
         nextErrors.fecha_cobro = 'Ingresá la fecha de cobro.';
       }
-      if (!state.medio_pago) {
-        nextErrors.medio_pago = 'Elegí el medio de pago.';
+      if (state.cuenta_id === null) {
+        nextErrors.cuenta_id = 'Elegí la cuenta donde se acredita.';
       }
     }
 
@@ -147,7 +144,7 @@ export function NuevoOtroIngresoDialog({
         monto: parseFloat(state.monto),
         fecha: state.fecha,
         fecha_cobro: state.cobrado ? state.fecha_cobro : null,
-        medio_pago: state.cobrado ? state.medio_pago : null,
+        medio_pago: state.cobrado && cuentaSel ? medioDesdeCuenta(cuentaSel) : null,
         observaciones: state.observaciones.trim() || null,
         cuenta_id: state.cobrado ? state.cuenta_id : null,
         ingreso_recurrente_id: prefill?.ingreso_recurrente_id ?? null,
@@ -291,56 +288,52 @@ export function NuevoOtroIngresoDialog({
             />
           </div>
 
-          {/* Bloque de cobro */}
+          {/* Bloque de cobro: solo cuentas del club (el medio se deduce) */}
           {state.cobrado && (
             <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
-              <div className="space-y-1.5">
-                <Label>Medio de pago</Label>
-                <div className="flex flex-wrap gap-1.5">
-                  {MEDIOS_PAGO.map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setState({ ...state, medio_pago: m })}
-                      disabled={pending}
-                      className={cn(
-                        'rounded-md border px-2.5 py-1 text-xs font-medium transition-colors',
-                        state.medio_pago === m
-                          ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-input bg-background hover:bg-muted text-foreground',
-                      )}
-                    >
-                      {MEDIO_PAGO_LABEL[m]}
-                    </button>
-                  ))}
-                </div>
-                {errors.medio_pago && (
-                  <p role="alert" className="text-xs text-destructive">{errors.medio_pago}</p>
-                )}
-              </div>
-
-              {/* Selector de cuenta */}
               <div className="space-y-1">
-                <Label htmlFor="ingreso-cuenta">Cuenta de acreditación (opcional)</Label>
-                <select
-                  id="ingreso-cuenta"
-                  value={state.cuenta_id ?? ''}
-                  onChange={(e) =>
-                    setState({
-                      ...state,
-                      cuenta_id: e.target.value === '' ? null : Number(e.target.value),
-                    })
-                  }
-                  disabled={pending}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <option value="">— Seleccionar cuenta —</option>
-                  {cuentas.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nombre} {c.detalle ? `(${c.detalle})` : ''}
-                    </option>
-                  ))}
-                </select>
+                <Label htmlFor="ingreso-cuenta">
+                  Cuenta de acreditación{' '}
+                  <span className="text-destructive">*</span>
+                </Label>
+                {cuentas.length === 0 ? (
+                  <p className="text-xs text-destructive">
+                    No hay cuentas cargadas — creá una en Configuración →
+                    Tesorería para poder registrar el cobro.
+                  </p>
+                ) : (
+                  <select
+                    id="ingreso-cuenta"
+                    value={state.cuenta_id ?? ''}
+                    onChange={(e) =>
+                      setState({
+                        ...state,
+                        cuenta_id: e.target.value === '' ? null : Number(e.target.value),
+                      })
+                    }
+                    disabled={pending}
+                    aria-invalid={!!errors.cuenta_id}
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <option value="">— Elegí cuenta —</option>
+                    {cuentas.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre}
+                        {c.detalle ? ` (${c.detalle})` : ''}
+                        {c.es_caja_fisica ? ' · caja' : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {errors.cuenta_id && (
+                  <p role="alert" className="text-xs text-destructive">{errors.cuenta_id}</p>
+                )}
+                {cuentaSel?.es_caja_fisica && !cajaQuery.data && (
+                  <p className="text-xs text-destructive">
+                    No hay caja abierta. Abrila primero desde Caja para cobrar
+                    en la cuenta de caja.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1">

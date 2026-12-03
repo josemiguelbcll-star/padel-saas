@@ -226,6 +226,9 @@ export function JugadoresPage() {
         </div>
       </div>
 
+      {/* Podio: top 3 por gasto real */}
+      <PodioJugadores jugadores={jugadores} />
+
       {/* Barra de Filtros y Orden */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="relative w-full max-w-sm">
@@ -431,8 +434,8 @@ function JugadoresTable({
               <th className="px-3.5 py-2.5 font-semibold text-center w-12">#</th>
               <th className="px-3.5 py-2.5 font-semibold">Jugador</th>
               <th className="px-3.5 py-2.5 font-semibold text-center">Visitas</th>
-              <th className="px-3.5 py-2.5 font-semibold text-right">Gasto Turnos</th>
-              <th className="px-3.5 py-2.5 font-semibold text-right">Gasto Buffet</th>
+              <th className="px-3.5 py-2.5 font-semibold text-right">Turnos y clases</th>
+              <th className="px-3.5 py-2.5 font-semibold text-right">Buffet y ventas</th>
               <th className="px-3.5 py-2.5 font-semibold text-right">Total Gastado</th>
               <th className="px-3.5 py-2.5 font-semibold">Categoría</th>
               <th className="px-3.5 py-2.5 font-semibold">Estado</th>
@@ -456,23 +459,20 @@ function JugadoresTable({
                 >
                   {/* Posición / Ranking */}
                   <td className="px-3.5 py-3 text-center">
-                    {rankPos === 1 ? (
-                      <span className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-amber-500/15 text-amber-600 font-bold text-xs" title="Top 1">
-                        🥇
-                      </span>
-                    ) : rankPos === 2 ? (
-                      <span className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-slate-300/30 text-slate-600 font-bold text-xs" title="Top 2">
-                        🥈
-                      </span>
-                    ) : rankPos === 3 ? (
-                      <span className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-amber-700/15 text-amber-700 font-bold text-xs" title="Top 3">
-                        🥉
-                      </span>
-                    ) : (
-                      <span className="text-xs font-semibold tabular-nums text-muted-foreground">
-                        #{rankPos}
-                      </span>
-                    )}
+                    <span
+                      className={cn(
+                        'inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold tabular-nums',
+                        rankPos === 1 &&
+                          'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+                        rankPos === 2 &&
+                          'bg-slate-400/15 text-slate-500 dark:text-slate-300',
+                        rankPos === 3 &&
+                          'bg-orange-700/15 text-orange-700 dark:text-orange-400',
+                        rankPos > 3 && 'text-muted-foreground',
+                      )}
+                    >
+                      {rankPos}
+                    </span>
                   </td>
 
                   {/* Nombre y Datos */}
@@ -693,5 +693,96 @@ function JugadoresTable({
         })}
       </div>
     </>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Podio: top 3 jugadores por gasto real. Orden visual 2°-1°-3° con el
+// primero destacado al centro y más alto. Sin medallas ni emojis.
+// ─────────────────────────────────────────────────────────────────────
+
+function PodioJugadores({
+  jugadores,
+}: {
+  jugadores: JugadorConEstadisticas[];
+}) {
+  const top = useMemo(
+    () =>
+      [...jugadores]
+        .sort(
+          (a, b) =>
+            (b.gasto_total || 0) - (a.gasto_total || 0) ||
+            (b.visitas || 0) - (a.visitas || 0),
+        )
+        .slice(0, 3),
+    [jugadores],
+  );
+
+  if (top.length === 0) return null;
+
+  // Orden visual: 2° a la izquierda, 1° al centro, 3° a la derecha.
+  const [p1, p2, p3] = top;
+  const visual =
+    p3 !== undefined ? [p2!, p1!, p3] : p2 !== undefined ? [p2, p1!] : [p1!];
+
+  const puestoDe = (j: JugadorConEstadisticas) =>
+    top.findIndex((t) => t.id === j.id) + 1;
+
+  return (
+    <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
+      <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+        Podio del club · mayor gasto acumulado
+      </p>
+      <div className="flex items-end justify-center gap-3 sm:gap-5">
+        {visual.map((j) => {
+          const puesto = puestoDe(j);
+          const esPrimero = puesto === 1;
+          const inicial = j.nombre.trim().charAt(0).toUpperCase();
+          return (
+            <div
+              key={j.id}
+              className={cn(
+                'flex min-w-0 flex-1 flex-col items-center rounded-xl border px-3 pb-3 pt-4 text-center sm:max-w-56',
+                esPrimero
+                  ? 'border-amber-500/50 bg-amber-500/5 shadow-md sm:-translate-y-3 sm:pb-5'
+                  : puesto === 2
+                    ? 'border-slate-400/40 bg-slate-400/5'
+                    : 'border-orange-700/30 bg-orange-700/5',
+              )}
+            >
+              <span
+                className={cn(
+                  'mb-2 text-2xl font-extrabold tabular-nums leading-none',
+                  esPrimero
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : puesto === 2
+                      ? 'text-slate-500 dark:text-slate-300'
+                      : 'text-orange-700 dark:text-orange-400',
+                )}
+              >
+                {puesto}°
+              </span>
+              <div
+                className={cn(
+                  'mb-2 flex items-center justify-center rounded-full font-bold text-primary',
+                  esPrimero ? 'h-12 w-12 bg-primary/15 text-lg' : 'h-10 w-10 bg-primary/10 text-sm',
+                )}
+              >
+                {inicial}
+              </div>
+              <p className="w-full truncate text-sm font-semibold text-foreground">
+                {j.nombre}
+              </p>
+              <p className="mt-0.5 text-base font-bold tabular-nums text-foreground">
+                {fmtMoney(j.gasto_total || 0)}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                {j.visitas} {j.visitas === 1 ? 'visita' : 'visitas'}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }

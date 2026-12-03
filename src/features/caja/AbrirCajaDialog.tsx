@@ -55,10 +55,18 @@ export function AbrirCajaDialog({ open, onOpenChange }: AbrirCajaDialogProps) {
 
   useEffect(() => {
     if (open) {
-      setMontoStr('');
+      // Pre-cargar con lo que quedó del último arqueo (contado − salida).
+      const pasa = ultimoArqueoQuery.data?.efectivo_contado;
+      const salida = ultimoArqueoQuery.data?.salida_efectivo;
+      setMontoStr(
+        pasa != null
+          ? String(Math.max(0, Number(pasa) - Number(salida ?? 0)))
+          : '',
+      );
       setErrorMonto(null);
       setErrorForm(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   function handleOpenChange(next: boolean): void {
@@ -69,12 +77,20 @@ export function AbrirCajaDialog({ open, onOpenChange }: AbrirCajaDialogProps) {
   // Validación contra el último arqueo: si el monto declarado no coincide
   // con el efectivo contado del cierre anterior, avisar (no bloquea).
   const ultimo = ultimoArqueoQuery.data ?? null;
+  // 0190: lo que "pasa" a la próxima caja = contado − salida (retiro/depósito).
+  const efectivoQuePasa =
+    ultimo?.efectivo_contado != null
+      ? Math.max(
+          0,
+          Number(ultimo.efectivo_contado) - Number(ultimo.salida_efectivo ?? 0),
+        )
+      : null;
   const montoNum = montoStr.trim() === '' ? null : Number(montoStr);
   const diffApertura =
-    ultimo?.efectivo_contado != null &&
+    efectivoQuePasa !== null &&
     montoNum !== null &&
     !isNaN(montoNum)
-      ? Number((montoNum - Number(ultimo.efectivo_contado)).toFixed(2))
+      ? Number((montoNum - efectivoQuePasa).toFixed(2))
       : null;
   const avisoApertura =
     diffApertura !== null && Math.abs(diffApertura) > 0.01 ? diffApertura : null;
@@ -146,19 +162,38 @@ export function AbrirCajaDialog({ open, onOpenChange }: AbrirCajaDialogProps) {
                 <span className="font-medium text-foreground">
                   {currencyFmt.format(Number(ultimo.efectivo_contado))}
                 </span>
+                {Number(ultimo.salida_efectivo ?? 0) > 0 && (
+                  <>
+                    {' '}− salió{' '}
+                    <span className="font-medium text-foreground">
+                      {currencyFmt.format(Number(ultimo.salida_efectivo))}
+                    </span>{' '}
+                    ({ultimo.salida_efectivo_accion === 'retiro'
+                      ? 'retiro'
+                      : 'depósito'})
+                  </>
+                )}
+                {' '}→ queda{' '}
+                <span className="font-medium text-foreground">
+                  {efectivoQuePasa !== null
+                    ? currencyFmt.format(efectivoQuePasa)
+                    : '—'}
+                </span>{' '}
+                para esta caja.
               </p>
               {avisoApertura !== null ? (
                 <p className="mt-1 font-medium text-amber-600">
                   El monto declarado difiere en{' '}
                   {avisoApertura > 0 ? '+' : '−'}
-                  {currencyFmt.format(Math.abs(avisoApertura))} del último
-                  arqueo — verificá que el fondo sea el correcto.
+                  {currencyFmt.format(Math.abs(avisoApertura))} de lo que
+                  quedó del último arqueo — verificá que el fondo sea el
+                  correcto.
                 </p>
               ) : (
                 montoNum !== null &&
                 !isNaN(montoNum) && (
                   <p className="mt-1 text-emerald-600">
-                    Coincide con el último arqueo.
+                    Coincide con lo que quedó del último arqueo.
                   </p>
                 )
               )}
