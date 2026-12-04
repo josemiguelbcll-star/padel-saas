@@ -132,7 +132,12 @@ export function Catalogo({
       if (filtroCategoria !== 'todas' && p.categoria !== filtroCategoria) {
         return false;
       }
-      if (q !== '' && !p.nombre.toLowerCase().includes(q)) return false;
+      if (q !== '') {
+        const fields = [p.nombre, p.codigo, p.talla, p.color]
+          .filter((v): v is string => !!v)
+          .map((v) => v.toLowerCase());
+        if (!fields.some((f) => f.includes(q))) return false;
+      }
       return true;
     });
   }, [productosActivos, filtroLinea, filtroCategoria, busqueda]);
@@ -187,9 +192,9 @@ export function Catalogo({
           type="search"
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
-          placeholder="Buscar producto…"
+          placeholder="Buscar por nombre, código, talle o color…"
           className="pl-9"
-          aria-label="Buscar producto por nombre"
+          aria-label="Buscar producto"
         />
       </div>
 
@@ -300,11 +305,19 @@ function ProductoCard({ producto, cartCantidad, onAdd, readOnly, descuentaAlAgre
       <div className="line-clamp-2 text-sm font-medium text-foreground">
         {producto.nombre}
       </div>
-      {productoVarianteLabel(producto) && (
-        <div className="text-[11px] font-medium text-muted-foreground">
-          {productoVarianteLabel(producto)}
-        </div>
-      )}
+      {(() => {
+        const detalle = [
+          productoVarianteLabel(producto),
+          producto.codigo?.trim() || null,
+        ]
+          .filter((v): v is string => !!v)
+          .join(' · ');
+        return detalle ? (
+          <div className="text-[11px] font-medium text-muted-foreground">
+            {detalle}
+          </div>
+        ) : null;
+      })()}
       <div className="text-sm font-semibold tabular-nums text-foreground">
         {currencyFmt.format(producto.precio)}
       </div>

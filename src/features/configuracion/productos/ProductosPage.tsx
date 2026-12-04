@@ -46,7 +46,7 @@ export function ProductosPage() {
   const productosQuery = useProductosConStock();
   const deleteMutation = useDeleteProducto();
 
-  const [tabActivo, setTabActivo] = useState<Linea>('buffet');
+  const [tabActivo, setTabActivo] = useState<Linea | 'todas'>('todas');
   const [formOpen, setFormOpen] = useState(false);
   const [importarOpen, setImportarOpen] = useState(false);
   const [editing, setEditing] = useState<Producto | null>(null);
@@ -67,6 +67,7 @@ export function ProductosPage() {
   );
   const conteoPorLinea = useMemo(
     () => ({
+      todas: productosTodos.length,
       buffet: productosTodos.filter((p) => p.linea === 'buffet').length,
       shop: productosTodos.filter((p) => p.linea === 'shop').length,
     }),
@@ -145,7 +146,7 @@ export function ProductosPage() {
         aria-label="Línea de producto"
         className="flex gap-1 border-b border-border"
       >
-        {(['buffet', 'shop'] as const).map((linea) => (
+        {(['todas', 'buffet', 'shop'] as const).map((linea) => (
           <button
             key={linea}
             type="button"
@@ -160,7 +161,7 @@ export function ProductosPage() {
                 : 'border-transparent text-muted-foreground hover:text-foreground',
             )}
           >
-            {LINEA_LABEL[linea]}
+            {linea === 'todas' ? 'Todos' : LINEA_LABEL[linea]}
             <span className="ml-1.5 text-xs text-muted-foreground">
               ({conteoPorLinea[linea]})
             </span>
@@ -197,7 +198,7 @@ export function ProductosPage() {
         open={formOpen}
         onOpenChange={setFormOpen}
         initialValue={editing}
-        initialLinea={tabActivo}
+        initialLinea={tabActivo === 'todas' ? 'buffet' : tabActivo}
       />
 
       <CargarStockDialog
@@ -271,7 +272,7 @@ export function ProductosPage() {
 
 interface ProductosTableProps {
   query: ReturnType<typeof useProductosConStock>;
-  lineaFiltro: Linea;
+  lineaFiltro: Linea | 'todas';
   busqueda: string;
   canEdit: boolean;
   onEdit: (p: ProductoConStock) => void;
@@ -313,21 +314,27 @@ function ProductosTable({
   }
 
   const productos = (query.data ?? []).filter(
-    (p) => p.linea === lineaFiltro && productoCoincide(p, busqueda),
+    (p) =>
+      (lineaFiltro === 'todas' || p.linea === lineaFiltro) &&
+      productoCoincide(p, busqueda),
   );
   const lineaLabel =
-    lineaFiltro === 'buffet' ? 'buffet' : 'shop';
+    lineaFiltro === 'todas'
+      ? 'el catálogo'
+      : `la línea ${lineaFiltro === 'buffet' ? 'buffet' : 'shop'}`;
 
   if (productos.length === 0) {
-    const hayEnLinea = (query.data ?? []).some((p) => p.linea === lineaFiltro);
+    const hayEnLinea =
+      lineaFiltro === 'todas' ||
+      (query.data ?? []).some((p) => p.linea === lineaFiltro);
     return (
       <div className="rounded-md border border-dashed border-border p-8 text-center">
         <p className="text-sm text-muted-foreground">
           {busqueda.trim() && hayEnLinea
-            ? `Ningún producto de ${lineaLabel} coincide con "${busqueda.trim()}". Probá con otro término.`
+            ? `Ningún producto en ${lineaLabel} coincide con "${busqueda.trim()}". Probá con otro término.`
             : canEdit
-              ? `Todavía no agregaste productos de ${lineaLabel}. Cargá el primero para empezar a venderlo en el mostrador.`
-              : `El administrador todavía no agregó productos de ${lineaLabel}.`}
+              ? `Todavía no agregaste productos en ${lineaLabel}. Cargá el primero para empezar a venderlo en el mostrador.`
+              : `El administrador todavía no agregó productos en ${lineaLabel}.`}
         </p>
       </div>
     );

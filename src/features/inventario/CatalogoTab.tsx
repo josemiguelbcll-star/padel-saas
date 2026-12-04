@@ -171,7 +171,12 @@ export function CatalogoTab() {
       if (filtros.stock === 'sin' && p.stock_actual > 0) return false;
       if (filtros.costo === 'con' && p.costo === null) return false;
       if (filtros.costo === 'sin' && p.costo !== null) return false;
-      if (busq && !p.nombre.toLowerCase().includes(busq)) return false;
+      if (busq) {
+        const campos = [p.nombre, p.codigo, p.talla, p.color]
+          .filter((v): v is string => !!v)
+          .map((v) => v.toLowerCase());
+        if (!campos.some((c) => c.includes(busq))) return false;
+      }
       if (filtros.soloAlertas && !esEnAlerta(p)) return false;
       return true;
     });
@@ -710,7 +715,7 @@ function FiltrosBar({
               type="search"
               value={filtros.busqueda}
               onChange={(e) => set('busqueda', e.target.value)}
-              placeholder="Nombre del producto…"
+              placeholder="Nombre, código, talle o color…"
               className="pl-8"
             />
           </div>
@@ -1002,8 +1007,13 @@ function ProductoRow({
               </span>
             )}
           </div>
-          {(p.talla || p.color) && (
+          {(p.talla || p.color || p.codigo) && (
             <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground mt-0.5">
+              {p.codigo && (
+                <span className="rounded bg-muted/60 px-1.5 py-0.2 font-mono">
+                  {p.codigo}
+                </span>
+              )}
               {p.talla && (
                 <span className="rounded bg-muted/60 px-1.5 py-0.2 font-mono">
                   Talle: {p.talla}
