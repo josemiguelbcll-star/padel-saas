@@ -25,6 +25,7 @@ import { useDeleteProducto } from '@/features/configuracion/hooks/useProductos';
 import { useProductosConStock } from '@/features/configuracion/hooks/useProductosConStock';
 import type { Linea, Producto, ProductoConStock } from '@/types/database';
 import { ImportarStockDialog } from '@/features/buffet/ImportarStockDialog';
+import { productoVarianteLabel } from '@/features/buffet/productoVariante';
 import { CargarStockDialog } from './CargarStockDialog';
 import { ProductoFormDialog } from './ProductoFormDialog';
 import { CATEGORIA_LABEL, LINEA_LABEL } from './productoSchema';
@@ -370,6 +371,13 @@ function ProductosTable({
                   )}
                 >
                   {p.nombre}
+                  {(productoVarianteLabel(p) || p.codigo) && (
+                    <span className="block text-[11px] font-normal text-muted-foreground">
+                      {[productoVarianteLabel(p), p.codigo]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  )}
                 </td>
                 <td className="px-3 py-3 text-muted-foreground">
                   {CATEGORIA_LABEL[p.categoria]}
@@ -457,6 +465,13 @@ function ProductosTable({
                   >
                     {p.nombre}
                   </h3>
+                  {(productoVarianteLabel(p) || p.codigo) && (
+                    <span className="text-xs text-muted-foreground mt-0.5 block">
+                      {[productoVarianteLabel(p), p.codigo]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  )}
                   <span className="text-xs text-muted-foreground mt-0.5 block">
                     {CATEGORIA_LABEL[p.categoria]}
                   </span>

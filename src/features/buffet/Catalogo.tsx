@@ -10,6 +10,7 @@ import type {
   PromoBuffet,
 } from '@/types/database';
 import { PromoSelector } from './PromoSelector';
+import { productoVarianteLabel } from './productoVariante';
 import {
   CATEGORIA_LABEL,
   LINEA_LABEL,
@@ -299,6 +300,11 @@ function ProductoCard({ producto, cartCantidad, onAdd, readOnly, descuentaAlAgre
       <div className="line-clamp-2 text-sm font-medium text-foreground">
         {producto.nombre}
       </div>
+      {productoVarianteLabel(producto) && (
+        <div className="text-[11px] font-medium text-muted-foreground">
+          {productoVarianteLabel(producto)}
+        </div>
+      )}
       <div className="text-sm font-semibold tabular-nums text-foreground">
         {currencyFmt.format(producto.precio)}
       </div>
