@@ -2,6 +2,7 @@ import { Banknote, Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { ProductoConStock } from '@/types/database';
 import type { BuffetMesaCobro } from './hooks/useMesasBuffet';
+import { productoVarianteLabel } from './productoVariante';
 
 const currencyFmt = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -112,6 +113,11 @@ export function VentaActual({
                   <div className="truncate font-medium text-foreground">
                     {item.producto.nombre}
                   </div>
+                  {productoVarianteLabel(item.producto) && (
+                    <div className="truncate text-[11px] text-muted-foreground">
+                      {productoVarianteLabel(item.producto)}
+                    </div>
+                  )}
                   <div className="text-[11px] text-muted-foreground tabular-nums">
                     {currencyFmt.format(item.producto.precio)} c/u
                   </div>

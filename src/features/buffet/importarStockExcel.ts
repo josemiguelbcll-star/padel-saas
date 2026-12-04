@@ -222,12 +222,29 @@ export function leerStockExcel(buffer: ArrayBuffer): StockExcelLeido {
   }
 
   for (const sede of Object.keys(productosPorSede)) {
-    const unicos = new Map<string, ProductoStockExcel>();
+    // Dedup por PRODUCTO REAL: nombre + talle + color + codigo + precio + costo.
+    // Incluir codigo/precio evita colapsar productos distintos que comparten
+    // nombre+talle+color (ej. mismo modelo con distinto código de proveedor).
+    // Las filas 100% idénticas se interpretan como unidades repetidas del
+    // export → se SUMA el stock en vez de descartarlas.
+    const grupos = new Map<string, ProductoStockExcel>();
     for (const producto of productosPorSede[sede] ?? []) {
-      const claveUnica = `${producto.nombre.toLocaleLowerCase('es-AR')}_${(producto.talla || '').toLowerCase()}_${(producto.color || '').toLowerCase()}`;
-      unicos.set(claveUnica, producto);
+      const claveUnica = [
+        producto.nombre.toLocaleLowerCase('es-AR'),
+        (producto.talla || '').toLowerCase(),
+        (producto.color || '').toLowerCase(),
+        (producto.codigo || '').toLowerCase(),
+        producto.precio,
+        producto.costo ?? '',
+      ].join('|');
+      const prev = grupos.get(claveUnica);
+      if (prev) {
+        prev.stock += producto.stock;
+      } else {
+        grupos.set(claveUnica, { ...producto });
+      }
     }
-    productosPorSede[sede] = [...unicos.values()].sort((a, b) =>
+    productosPorSede[sede] = [...grupos.values()].sort((a, b) =>
       a.nombre.localeCompare(b.nombre, 'es-AR'),
     );
   }
