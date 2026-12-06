@@ -35,6 +35,29 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 
+function loadCartFromStorage(key: string): Map<number, number> {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return new Map();
+    const arr = JSON.parse(raw) as unknown;
+    if (!Array.isArray(arr)) return new Map();
+    const map = new Map<number, number>();
+    for (const entry of arr) {
+      if (
+        Array.isArray(entry) &&
+        typeof entry[0] === 'number' &&
+        typeof entry[1] === 'number' &&
+        entry[1] > 0
+      ) {
+        map.set(entry[0], Math.floor(entry[1]));
+      }
+    }
+    return map;
+  } catch {
+    return new Map();
+  }
+}
+
 const currencyFmt = new Intl.NumberFormat('es-AR', {
   style: 'currency',
   currency: 'ARS',
@@ -43,7 +66,7 @@ const currencyFmt = new Intl.NumberFormat('es-AR', {
 });
 
 export function BuffetPage() {
-  const { user } = useSession();
+  const { user, club } = useSession();
   const canEdit = getPermiso(user, 'mostrador', 'editar');
   const puedeVerVentas = getPermiso(user, 'ventas', 'ver');
 
@@ -56,8 +79,35 @@ export function BuffetPage() {
 
   const [activeTab, setActiveTab] = useState<'mostrador' | 'mesas' | 'promos' | 'ventas'>('mostrador');
 
-  // Mostrador Cart: Map<producto_id, cantidad>
-  const [cart, setCart] = useState<Map<number, number>>(() => new Map());
+  // Mostrador Cart: Map<producto_id, cantidad>.
+  // Persiste en localStorage por club: si el operador sale a reponer
+  // stock u otra pantalla, el carrito lo espera al volver (se limpia
+  // solo al registrar la venta o dejarlo vacío).
+  const cartKey = `matchgo-venta-directa-cart-${club?.id ?? 'none'}`;
+  const [cart, setCart] = useState<Map<number, number>>(() =>
+    loadCartFromStorage(cartKey),
+  );
+
+  // Si cambia el club activo, recargar el carrito de ese club.
+  const cartKeyRef = useRef(cartKey);
+  useEffect(() => {
+    if (cartKeyRef.current === cartKey) return;
+    cartKeyRef.current = cartKey;
+    setCart(loadCartFromStorage(cartKey));
+  }, [cartKey]);
+
+  // Guardar carrito en cada cambio.
+  useEffect(() => {
+    try {
+      if (cart.size === 0) {
+        window.localStorage.removeItem(cartKey);
+      } else {
+        window.localStorage.setItem(cartKey, JSON.stringify([...cart]));
+      }
+    } catch {
+      /* localStorage no disponible: el carrito vive solo en memoria */
+    }
+  }, [cart, cartKey]);
 
   // Selected mesa for detailing
   const [selectedMesaId, setSelectedMesaId] = useState<number | null>(null);

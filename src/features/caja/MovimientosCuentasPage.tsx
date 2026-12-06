@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDownLeft,
   ArrowLeftRight,
@@ -21,11 +22,15 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { supabase } from '@/lib/supabase';
+import { mapPostgrestError } from '@/lib/dbErrors';
+import { getPermiso } from '@/lib/permisos';
 import { useSession } from '@/features/auth';
-import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
+import { useCuentas, CUENTAS_QUERY_KEY } from '@/features/configuracion/hooks/useCuentas';
 import { useUsuariosClub } from '@/features/configuracion/hooks/useUsuariosClub';
 import {
   useMovimientosCuentas,
+  MOVIMIENTOS_CUENTAS_QUERY_KEY,
   type OrigenMovimientoCuenta,
   type MovimientoCuentaItem,
 } from './hooks/useMovimientosCuentas';
@@ -139,7 +144,8 @@ const ORIGEN_LABELS: Record<OrigenMovimientoCuenta, { label: string; badgeClass:
 
 export function MovimientosCuentasPage() {
   // useSession hook
-  const { club } = useSession();
+  const { club, user } = useSession();
+  const queryClient = useQueryClient();
   const cuentasQuery = useCuentas();
   const cuentas = useMemo(() => cuentasQuery.data ?? [], [cuentasQuery.data]);
   const usuariosQuery = useUsuariosClub();
@@ -156,6 +162,13 @@ export function MovimientosCuentasPage() {
   const [filtroTipo, setFiltroTipo] = useState<FiltroTipoMovimiento>('todos');
   const [search, setSearch] = useState('');
   const [movimientoDetalle, setMovimientoDetalle] = useState<MovimientoCuentaItem | null>(null);
+
+  // Corrección de cuenta (reasignar cobro de turno/clase a otra cuenta)
+  const [corregirOpen, setCorregirOpen] = useState(false);
+  const [corregirCuentaId, setCorregirCuentaId] = useState<number | ''>('');
+  const [corregirMotivo, setCorregirMotivo] = useState('');
+  const [corregirError, setCorregirError] = useState<string | null>(null);
+  const [corregirPending, setCorregirPending] = useState(false);
 
   const turnosQuery = useTurnosCajaHistorial();
   const turnosFiltrados = useMemo(() => {
@@ -292,6 +305,66 @@ export function MovimientosCuentasPage() {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Movimientos');
     XLSX.writeFile(wb, `movimientos_cuentas_${desde}_${hasta}.xlsx`);
+  }
+
+  // ── Corrección de cuenta ──────────────────────────────────────────────
+  const esCorregible =
+    movimientoDetalle !== null &&
+    (movimientoDetalle.origen === 'reserva_pago' ||
+      movimientoDetalle.origen === 'clase_cobro');
+  const corregibleRefId =
+    movimientoDetalle !== null && esCorregible
+      ? Number(movimientoDetalle.id.split('_').pop())
+      : null;
+  const puedeCorregirCuenta = getPermiso(user, 'caja', 'editar');
+  const cuentasParaCorregir = useMemo(
+    () =>
+      cuentas.filter(
+        (c) => c.activa && c.id !== movimientoDetalle?.cuenta_id
+      ),
+    [cuentas, movimientoDetalle?.cuenta_id]
+  );
+
+  function abrirCorreccion() {
+    if (!esCorregible) return;
+    setCorregirCuentaId('');
+    setCorregirMotivo('');
+    setCorregirError(null);
+    setCorregirOpen(true);
+  }
+
+  async function handleCorregirCuenta() {
+    if (
+      !movimientoDetalle ||
+      corregibleRefId === null ||
+      Number.isNaN(corregibleRefId) ||
+      corregirCuentaId === ''
+    ) {
+      return;
+    }
+    setCorregirPending(true);
+    setCorregirError(null);
+    try {
+      const { error } = await supabase.rpc('fn_reasignar_cuenta_cobro', {
+        p_origen: movimientoDetalle.origen,
+        p_id: corregibleRefId,
+        p_cuenta_id: Number(corregirCuentaId),
+        p_motivo: corregirMotivo.trim() === '' ? null : corregirMotivo.trim(),
+      });
+      if (error) throw new Error(mapPostgrestError(error));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: MOVIMIENTOS_CUENTAS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: CUENTAS_QUERY_KEY }),
+      ]);
+      setCorregirOpen(false);
+      setMovimientoDetalle(null);
+    } catch (err) {
+      setCorregirError(
+        err instanceof Error ? err.message : 'No se pudo corregir la cuenta.'
+      );
+    } finally {
+      setCorregirPending(false);
+    }
   }
 
   return (
@@ -795,7 +868,19 @@ export function MovimientosCuentasPage() {
             </div>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="sm:justify-between">
+            {puedeCorregirCuenta && esCorregible && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={abrirCorreccion}
+                className="gap-1.5 border-amber-500/50 text-amber-600 hover:bg-amber-500/10 dark:text-amber-400"
+              >
+                <ArrowLeftRight className="h-4 w-4" />
+                Corregir cuenta
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
@@ -803,6 +888,96 @@ export function MovimientosCuentasPage() {
               onClick={() => setMovimientoDetalle(null)}
             >
               Cerrar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: corregir cuenta del cobro */}
+      <Dialog open={corregirOpen} onOpenChange={setCorregirOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Corregir cuenta del cobro</DialogTitle>
+          </DialogHeader>
+
+          {movimientoDetalle && (
+            <div className="space-y-4">
+              <div className="rounded-md border border-border bg-muted/30 p-3 text-sm space-y-1">
+                <p className="font-medium text-foreground">
+                  {movimientoDetalle.concepto}
+                </p>
+                <p className="text-muted-foreground">
+                  {fmtMoney(movimientoDetalle.monto)} ·{' '}
+                  {ORIGEN_LABELS[movimientoDetalle.origen]?.label ??
+                    movimientoDetalle.origen}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Cuenta actual: <span className="font-medium text-foreground">{movimientoDetalle.cuenta_nombre}</span>
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="corregir-cuenta">Nueva cuenta</Label>
+                <select
+                  id="corregir-cuenta"
+                  value={corregirCuentaId}
+                  onChange={(e) =>
+                    setCorregirCuentaId(
+                      e.target.value === '' ? '' : Number(e.target.value)
+                    )
+                  }
+                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                >
+                  <option value="">Seleccioná una cuenta…</option>
+                  {cuentasParaCorregir.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="corregir-motivo">Motivo (opcional)</Label>
+                <Input
+                  id="corregir-motivo"
+                  value={corregirMotivo}
+                  onChange={(e) => setCorregirMotivo(e.target.value)}
+                  placeholder="Ej: se cargó como efectivo pero fue transferencia"
+                  maxLength={200}
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Si el cobro ya fue cerrado en caja, el motivo es obligatorio
+                  y solo puede hacerlo un administrador. El movimiento queda
+                  auditado.
+                </p>
+              </div>
+
+              {corregirError && (
+                <p className="text-sm text-destructive">{corregirError}</p>
+              )}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setCorregirOpen(false)}
+              disabled={corregirPending}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleCorregirCuenta}
+              disabled={corregirPending || corregirCuentaId === ''}
+              className="gap-1.5"
+            >
+              {corregirPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Confirmar corrección
             </Button>
           </DialogFooter>
         </DialogContent>
