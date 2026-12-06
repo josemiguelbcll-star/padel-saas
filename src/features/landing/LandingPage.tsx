@@ -33,6 +33,29 @@ import { WhatsAppFloatingButton } from './components/WhatsAppFloatingButton';
 import { DEPORTES_CATALOGO } from '@/lib/deportes';
 import { useClubsPublicos } from './hooks/useClubsPublicos';
 import { useSession } from '@/features/auth';
+import { getLogoClubUrl } from '@/lib/clubBrand';
+
+/**
+ * Clubes destacados en la sección "Confían en nosotros" de la landing.
+ * Se resuelven contra `v_clubes_publicos` por nombre (sin tildes);
+ * si el club no existe o no tiene logo subido, se muestra el nombre
+ * como wordmark tipográfico.
+ */
+const CLUBES_FIDELIDAD = [
+  { match: ['signo'], nombre: 'Signo', claseTexto: 'text-slate-800 italic' },
+  { match: ['domo'], nombre: 'Domo', claseTexto: 'text-emerald-700 uppercase tracking-[0.2em]' },
+  { match: ['tucan'], nombre: 'Tucán', claseTexto: 'text-sky-700' },
+  { match: ['black', 'rose'], nombre: 'Black Rose', claseTexto: 'text-rose-700 uppercase tracking-widest' },
+  { match: ['verbum'], nombre: 'Verbum', claseTexto: 'text-violet-700 font-serif' },
+] as const;
+
+function normalizarNombreClub(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
+
+}
 
 export function LandingPage() {
   const navigate = useNavigate();
@@ -67,7 +90,25 @@ export function LandingPage() {
   }, []);
 
   // Clubes y deportes reales desde la base de datos
-  const { ciudades, getDeportesPorCiudad } = useClubsPublicos();
+  const { ciudades, getDeportesPorCiudad, clubs: clubesPublicos } = useClubsPublicos();
+
+  // Logos reales de los clubes destacados (logo_path → URL pública del
+  // bucket logos-clubes). Fallback: wordmark con el nombre.
+  const clubesFidelidad = useMemo(() => {
+    return CLUBES_FIDELIDAD.map((def) => {
+      const club = clubesPublicos.find((c) => {
+        const nombreNorm = normalizarNombreClub(c.nombre);
+        // TODAS las keywords deben estar en el nombre (evita que
+        // "black" solo matchee otro club que no sea Black Rose).
+        return def.match.every((k) => nombreNorm.includes(k));
+      });
+      return {
+        nombre: club?.nombre ?? def.nombre,
+        logo: club?.logo_path ? getLogoClubUrl(club.logo_path) : null,
+        claseTexto: def.claseTexto,
+      };
+    });
+  }, [clubesPublicos]);
 
   // Hero Floating Search Bar state
   const [selectedCity, setSelectedCity] = useState('Salta');
@@ -698,6 +739,44 @@ export function LandingPage() {
                 {photo.tag}
               </button>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ===== CLUBES QUE CONFÍAN ===== */}
+      <section className="section-light !py-12">
+        <div className="container">
+          <div className="text-center max-w-3xl mx-auto mb-8">
+            <span className="pill-badge mb-3">Confían en nosotros</span>
+            <h2 className="section-title !text-2xl sm:!text-3xl">
+              Clubes que ya gestionan todo con MatchGo
+            </h2>
+          </div>
+
+          {/* Barra única con todos los logos */}
+          <div className="mx-auto max-w-5xl rounded-2xl border border-[#E2DDD1] bg-white px-6 py-8 sm:px-12 sm:py-10 shadow-sm">
+            <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-6 sm:gap-x-14">
+              {clubesFidelidad.map((club, idx) => (
+                <div key={club.nombre} className="flex items-center gap-10 sm:gap-14">
+                  {idx > 0 && (
+                    <span className="hidden sm:block h-10 w-px bg-[#E2DDD1]" aria-hidden />
+                  )}
+                  {club.logo ? (
+                    <img
+                      src={club.logo}
+                      alt={`Logo ${club.nombre}`}
+                      className="h-14 sm:h-20 w-auto max-w-[180px] sm:max-w-[220px] object-contain"
+                    />
+                  ) : (
+                    <span
+                      className={`font-black tracking-tight text-lg sm:text-2xl whitespace-nowrap ${club.claseTexto}`}
+                    >
+                      {club.nombre}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
