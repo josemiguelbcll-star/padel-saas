@@ -502,6 +502,90 @@ export function LandingPage() {
       ],
       previewType: 'buffet' as const,
     },
+    {
+      id: 4,
+      badge: 'CLASES & ALUMNOS',
+      title: 'Escuela de pádel con clases, profesores y cobros',
+      desc: 'Manejá la oferta académica del club: clases regulares por nivel, profesores propios o externos y cobro de cuotas por alumno sin planillas paralelas.',
+      bullets: [
+        {
+          title: 'Alumnos y niveles organizados',
+          desc: 'Ficha de cada alumno con su nivel, clase asignada y estado de cuenta.',
+        },
+        {
+          title: 'Cobros por clase con historial',
+          desc: 'Registrá el pago de cada cuota con medio de pago y cuenta, y consultá quién debe.',
+        },
+        {
+          title: 'Ocupación automática de canchas',
+          desc: 'Las clases activas bloquean el horario en la grilla para que no se pisen con reservas.',
+        },
+      ],
+      previewType: 'clases' as const,
+    },
+    {
+      id: 5,
+      badge: 'TORNEOS & DESAFÍOS',
+      title: 'Competencia interna sin salir del sistema',
+      desc: 'Armá torneos con llaves, categorías y fixture en la grilla, o habilitá desafíos 1v1 entre jugadores para mover la cancha toda la semana.',
+      bullets: [
+        {
+          title: 'Torneos con fixture automático',
+          desc: 'Generá las llaves por categoría y publicá los cruces en la agenda del club.',
+        },
+        {
+          title: 'Desafíos entre jugadores',
+          desc: 'Reto directo 1v1 con fecha, cancha y resultado cargado por el club.',
+        },
+        {
+          title: 'Premios y puntos opcionales',
+          desc: 'Sumá premios en efectivo o productos del shop a los ganadores.',
+        },
+      ],
+      previewType: 'torneos' as const,
+    },
+    {
+      id: 6,
+      badge: 'TESORERÍA & CUENTAS',
+      title: 'Multi-cuenta, transferencias y arqueo diario',
+      desc: 'Cada peso entra a la cuenta que corresponde: efectivo del cajón, billetera virtual o banco. Transferí entre cuentas y arqueá el día en un click.',
+      bullets: [
+        {
+          title: 'Cuentas físicas y bancarias',
+          desc: 'Caja del club, Mercado Pago, banco y billeteras, cada una con su saldo real.',
+        },
+        {
+          title: 'Transferencias auditadas',
+          desc: 'Mové plata entre cuentas con registro de quién lo hizo y cuándo.',
+        },
+        {
+          title: 'Arqueo con ajustes controlados',
+          desc: 'Apertura, cobros del día, retiros y diferencia — todo trazable por usuario.',
+        },
+      ],
+      previewType: 'tesoreria' as const,
+    },
+    {
+      id: 7,
+      badge: 'PROVEEDORES & COMPRAS',
+      title: 'Abastecimiento con órdenes de compra y cuentas por pagar',
+      desc: 'Del pedido al proveedor al ingreso a stock: órdenes de compra, recepción parcial y deuda registrada con vencimientos para no pagar de más ni de menos.',
+      bullets: [
+        {
+          title: 'Órdenes de compra a proveedores',
+          desc: 'Armá el pedido por proveedor, con precios de referencia y estado de cada orden.',
+        },
+        {
+          title: 'Recepción que ingresa a stock',
+          desc: 'Al recibir mercadería, el inventario se actualiza solo — parcial o total.',
+        },
+        {
+          title: 'Cuentas por pagar con vencimientos',
+          desc: 'Cada compra genera la deuda con fecha de vencimiento y registro del pago.',
+        },
+      ],
+      previewType: 'compras' as const,
+    },
   ];
 
   const currentFeature = (featureTabs[activeFeatureTab] ?? featureTabs[0])!;
@@ -1392,6 +1476,212 @@ export function LandingPage() {
                       <div className="p-2.5 rounded-xl bg-slate-900 text-white flex items-center justify-between text-xs font-bold">
                         <span>Ticket Mostrador: 2 Gatorades + 1 Tubo</span>
                         <span className="text-[#00A859] font-black">$9.500 [COBRAR]</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 5. MOCKUP PARA CLASES & ALUMNOS */}
+                {currentFeature.previewType === 'clases' && (
+                  <div className="bg-[#FAF9F5] rounded-2xl p-5 border border-[#E2DDD1] shadow-inner space-y-3">
+                    <div className="flex items-center justify-between pb-3 border-b border-[#E2DDD1]">
+                      <div className="flex items-center gap-2">
+                        <Users className="h-4 w-4 text-[#00A859]" />
+                        <span className="text-xs font-bold text-slate-800">Clases de la Semana · Escuela Padel</span>
+                      </div>
+                      <span className="text-[11px] font-extrabold text-[#008F4C] bg-emerald-100 px-2 py-0.5 rounded-full">
+                        12 alumnos activos
+                      </span>
+                    </div>
+
+                    <div className="space-y-2 text-xs">
+                      <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between shadow-sm">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-lg bg-emerald-50 text-[#00A859] flex items-center justify-center font-black text-[10px]">IN</div>
+                          <div>
+                            <p className="font-bold text-slate-800">Inicial · Martes y Jueves 18:00</p>
+                            <p className="text-[11px] text-slate-500">Prof. Gilda · Cancha 3 · 6 alumnos</p>
+                          </div>
+                        </div>
+                        <span className="font-black text-[#00A859]">Al día</span>
+                      </div>
+
+                      <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between shadow-sm">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-black text-[10px]">INT</div>
+                          <div>
+                            <p className="font-bold text-slate-800">Intermedio · Lunes y Miércoles 20:00</p>
+                            <p className="text-[11px] text-slate-500">Prof. Martín · Cancha 1 · 8 alumnos</p>
+                          </div>
+                        </div>
+                        <span className="font-black text-amber-600">2 cuotas pendientes</span>
+                      </div>
+
+                      <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between shadow-sm">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center font-black text-[10px]">AV</div>
+                          <div>
+                            <p className="font-bold text-slate-800">Avanzado · Sábados 10:00</p>
+                            <p className="text-[11px] text-slate-500">Prof. externa · Cancha techada · 4 alumnos</p>
+                          </div>
+                        </div>
+                        <span className="font-black text-[#00A859]">Al día</span>
+                      </div>
+
+                      <div className="p-2.5 rounded-xl bg-slate-900 text-white flex items-center justify-between text-xs font-bold">
+                        <span>Cobro registrado: cuota Noviembre · Efectivo</span>
+                        <span className="text-[#00A859] font-black">$45.000 ✓</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 6. MOCKUP PARA TORNEOS & DESAFÍOS */}
+                {currentFeature.previewType === 'torneos' && (
+                  <div className="bg-[#FAF9F5] rounded-2xl p-5 border border-[#E2DDD1] shadow-inner space-y-3">
+                    <div className="flex items-center justify-between pb-3 border-b border-[#E2DDD1]">
+                      <div className="flex items-center gap-2">
+                        <Trophy className="h-4 w-4 text-[#00A859]" />
+                        <span className="text-xs font-bold text-slate-800">Copa MatchGo · Categoría 3ra</span>
+                      </div>
+                      <span className="text-[11px] font-extrabold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
+                        En curso · Cuartos
+                      </span>
+                    </div>
+
+                    <div className="space-y-2 text-xs">
+                      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                        <div className="flex items-center justify-between mb-2">
+                          <p className="font-bold text-slate-800">Llaves · 8 parejas</p>
+                          <span className="text-[10px] font-bold text-slate-400">Sábado 14:00</span>
+                        </div>
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between bg-emerald-50 rounded-lg px-2.5 py-1.5">
+                            <span className="font-semibold text-slate-700">Álvarez / Paz</span>
+                            <span className="font-black text-[#008F4C]">2 - 1</span>
+                          </div>
+                          <div className="flex items-center justify-between bg-rose-50 rounded-lg px-2.5 py-1.5">
+                            <span className="font-semibold text-slate-700">Sosa / Luna</span>
+                            <span className="font-black text-rose-600">0 - 2</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="bg-white p-3 rounded-xl border border-blue-200 shadow-sm flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <div className="p-1.5 rounded-lg bg-blue-50 text-blue-600">
+                            <Sparkles className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <p className="font-bold text-slate-800">Desafío 1v1 · Cancha 2</p>
+                            <p className="text-[11px] text-slate-500">Martes 21:00 · Resultado pendiente</p>
+                          </div>
+                        </div>
+                        <span className="font-black text-blue-600">ABIERTO</span>
+                      </div>
+
+                      <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs font-bold text-[#008F4C]">
+                        <span className="flex items-center gap-1.5">
+                          <Trophy className="h-4 w-4" /> Premios: trofeos + cena para la final
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 7. MOCKUP PARA TESORERÍA & CUENTAS */}
+                {currentFeature.previewType === 'tesoreria' && (
+                  <div className="bg-[#FAF9F5] rounded-2xl p-5 border border-[#E2DDD1] shadow-inner space-y-3">
+                    <div className="flex items-center justify-between pb-3 border-b border-[#E2DDD1]">
+                      <div className="flex items-center gap-2">
+                        <Wallet className="h-4 w-4 text-[#00A859]" />
+                        <span className="text-xs font-bold text-slate-800">Tesorería · Cuentas del Club</span>
+                      </div>
+                      <span className="text-[11px] font-bold text-slate-500">Hoy</span>
+                    </div>
+
+                    <div className="space-y-2 text-xs">
+                      <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between shadow-sm">
+                        <div>
+                          <p className="font-bold text-slate-800">Caja Física</p>
+                          <p className="text-[11px] text-slate-500">Efectivo del día · Arqueo abierto</p>
+                        </div>
+                        <span className="font-black text-[#00A859]">$1.240.000</span>
+                      </div>
+
+                      <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between shadow-sm">
+                        <div>
+                          <p className="font-bold text-slate-800">Mercado Pago</p>
+                          <p className="text-[11px] text-slate-500">Billetera virtual · transferencias</p>
+                        </div>
+                        <span className="font-black text-slate-800">$860.500</span>
+                      </div>
+
+                      <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between shadow-sm">
+                        <div>
+                          <p className="font-bold text-slate-800">Banco Nación · CC</p>
+                          <p className="text-[11px] text-slate-500">Cuenta corriente</p>
+                        </div>
+                        <span className="font-black text-slate-800">$2.315.000</span>
+                      </div>
+
+                      <div className="p-2.5 rounded-xl bg-slate-900 text-white flex items-center justify-between text-xs font-bold">
+                        <span className="flex items-center gap-1.5">
+                          <ArrowRight className="h-3.5 w-3.5" /> Transferencia · Caja → MP
+                        </span>
+                        <span className="text-[#00A859] font-black">-$150.000 · 12:40</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 8. MOCKUP PARA PROVEEDORES & COMPRAS */}
+                {currentFeature.previewType === 'compras' && (
+                  <div className="bg-[#FAF9F5] rounded-2xl p-5 border border-[#E2DDD1] shadow-inner space-y-3">
+                    <div className="flex items-center justify-between pb-3 border-b border-[#E2DDD1]">
+                      <div className="flex items-center gap-2">
+                        <Package className="h-4 w-4 text-[#00A859]" />
+                        <span className="text-xs font-bold text-slate-800">Órdenes de Compra · Proveedores</span>
+                      </div>
+                      <span className="text-[11px] font-extrabold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">
+                        2 pendientes
+                      </span>
+                    </div>
+
+                    <div className="space-y-2 text-xs">
+                      <div className="bg-white p-3 rounded-xl border border-amber-200 shadow-sm">
+                        <div className="flex items-center justify-between mb-1">
+                          <p className="font-bold text-slate-800">DeporSal · Pelotas Padel x10</p>
+                          <span className="text-[10px] font-extrabold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">EN CAMINO</span>
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span>OC #034 · Entrega estimada: jueves</span>
+                          <span className="font-bold text-slate-700">$185.000</span>
+                        </div>
+                      </div>
+
+                      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                        <div className="flex items-center justify-between mb-1">
+                          <p className="font-bold text-slate-800">Bebidas del Valle · Gaseosas x24</p>
+                          <span className="text-[10px] font-extrabold text-[#008F4C] bg-emerald-50 px-2 py-0.5 rounded-full">RECIBIDA</span>
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span>OC #033 · Stock ingresado automáticamente</span>
+                          <span className="font-bold text-slate-700">$96.000</span>
+                        </div>
+                      </div>
+
+                      <div className="bg-white p-3 rounded-xl border border-rose-200 shadow-sm">
+                        <div className="flex items-center justify-between mb-1">
+                          <p className="font-bold text-slate-800">Insumos Padel · Grips x50</p>
+                          <span className="text-[10px] font-extrabold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">POR VENCER</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500">Vence en 3 días · $72.000</p>
+                      </div>
+
+                      <div className="p-2.5 rounded-xl bg-slate-900 text-white flex items-center justify-between text-xs font-bold">
+                        <span>Cuentas por pagar · Noviembre</span>
+                        <span className="text-amber-400 font-black">$353.000</span>
                       </div>
                     </div>
                   </div>
