@@ -2,6 +2,35 @@ import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 
+/** Una invitación/solicitud de partido pendiente vence a las 24 hs (misma
+ *  regla que el trigger trg_validar_respuesta_participante, migración 0199). */
+export const PENDIENTE_PARTIDO_TTL_MS = 24 * 60 * 60 * 1000;
+
+interface PartidoConFecha {
+  reserva?: { fecha?: string | null; hora_inicio?: string | null } | null;
+  fecha_manual?: string | null;
+  hora_inicio_manual?: string | null;
+}
+
+/** Timestamp de inicio del partido (reserva o datos manuales). */
+export function inicioPartidoMs(p: PartidoConFecha): number | null {
+  const fecha = p.reserva?.fecha ?? p.fecha_manual ?? null;
+  const hora = (p.reserva?.hora_inicio ?? p.hora_inicio_manual ?? '').slice(0, 5);
+  if (!fecha || !hora) return null;
+  const ms = new Date(`${fecha}T${hora}:00`).getTime();
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/** true si la fila pendiente ya no se puede aceptar (24 hs o partido empezado). */
+export function pendientePartidoVencido(
+  creadoEn: string | null | undefined,
+  partidoInicio: number | null,
+): boolean {
+  if (!creadoEn) return true;
+  if (Date.now() - new Date(creadoEn).getTime() > PENDIENTE_PARTIDO_TTL_MS) return true;
+  return partidoInicio !== null && partidoInicio < Date.now();
+}
+
 export interface PartidoAbiertoDb {
   id: number;
   reserva_id: number | null;
@@ -33,6 +62,7 @@ export interface PartidoAbiertoDb {
     jugador_app_id: string;
     confirmado: boolean;
     solicitado_by: 'organizador' | 'jugador';
+    creado_en: string | null;
     asistio: boolean | null;
     calificacion_nivel: string | null;
     jugador: {
@@ -132,6 +162,7 @@ export function usePartidosAbiertos() {
           jugador_app_id,
           confirmado,
           solicitado_by,
+          creado_en,
           asistio,
           calificacion_nivel,
           jugador:jugadores_app(
@@ -154,6 +185,7 @@ export function usePartidosAbiertos() {
           jugador_app_id: part.jugador_app_id,
           confirmado: part.confirmado,
           solicitado_by: part.solicitado_by,
+          creado_en: part.creado_en,
           asistio: part.asistio,
           calificacion_nivel: part.calificacion_nivel,
           jugador: part.jugador as any,
@@ -211,6 +243,7 @@ export function useInvitacionesPendientes() {
           id,
           confirmado,
           solicitado_by,
+          creado_en,
           partido:partido_abierto_id(
             id,
             categoria,
@@ -238,8 +271,14 @@ export function useInvitacionesPendientes() {
         .eq('solicitado_by', 'organizador');
 
       if (error) throw error;
-      
-      return (data ?? []).filter((inv: any) => inv.partido) as any[];
+
+      // Filtrar invitaciones vencidas: >24 hs desde creado_en o partido ya empezado
+      // (misma regla que el trigger de la migración 0199).
+      return ((data ?? []) as { creado_en: string | null; partido: PartidoConFecha | null }[]).filter(
+        (inv) =>
+          inv.partido &&
+          !pendientePartidoVencido(inv.creado_en, inicioPartidoMs(inv.partido)),
+      );
     },
     staleTime: 1000 * 30,
   });

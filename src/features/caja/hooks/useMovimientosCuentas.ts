@@ -28,7 +28,7 @@ export interface MovimientoCuentaItem {
   origen: OrigenMovimientoCuenta;
   concepto: string;
   detalle: string | null;
-  signo: 1 | -1;
+  signo: -1 | 0 | 1;
   monto: number;
   usuario_id: string | null;
   usuario_nombre: string;

@@ -16,6 +16,7 @@ import { getPermiso } from '@/lib/permisos';
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const ReservasPage = lazy(() => import('@/features/reservas/ReservasPage').then((m) => ({ default: m.ReservasPage })));
+const ReservasMatchgoPage = lazy(() => import('@/features/reservas/ReservasMatchgoPage').then((m) => ({ default: m.ReservasMatchgoPage })));
 const TurnosFijosPage = lazy(() => import('@/features/turnos-fijos/TurnosFijosPage').then((m) => ({ default: m.TurnosFijosPage })));
 const InventarioPage = lazy(() => import('@/features/inventario/InventarioPage').then((m) => ({ default: m.InventarioPage })));
 const JugadoresPage = lazy(() => import('@/features/jugadores/JugadoresPage').then((m) => ({ default: m.JugadoresPage })));
@@ -192,6 +193,7 @@ export function App() {
           <Route index element={<DashboardPage />} />
 
           <Route path="reservas" element={<ModuleRoute modulo="reservas"><ReservasPage /></ModuleRoute>} />
+          <Route path="reservas-matchgo" element={<ModuleRoute modulo="reservas"><ReservasMatchgoPage /></ModuleRoute>} />
           <Route path="turnos-fijos" element={<ModuleRoute modulo="reservas"><TurnosFijosPage /></ModuleRoute>} />
 
           <Route path="inventario" element={<ModuleRoute modulos={['inventario', 'ordenes_compra']}><InventarioPage /></ModuleRoute>} />

@@ -4,7 +4,9 @@ import { useJugadorAmigos } from '../hooks/useJugadorAmigos';
 import { supabase } from '@/lib/supabase';
 import { 
   usePartidosAbiertos, 
-  usePartidosMutations
+  usePartidosMutations,
+  inicioPartidoMs,
+  pendientePartidoVencido,
 } from '../hooks/usePartidosAbiertos';
 
 // Diálogos de Perfil y Puntuación
@@ -240,13 +242,25 @@ export function JugarTab() {
             const confirmados = p.participantes.filter(pt => pt.confirmado);
             const vacantesRestantes = Math.max(0, p.faltan_jugadores - confirmados.length);
             
-            // Checks de participación de usuario actual
+            // Checks de participación de usuario actual.
+            // Las pendientes vencen a las 24 hs o cuando empieza el partido
+            // (misma regla que el trigger de la migración 0199).
+            const inicioMs = inicioPartidoMs(p);
+            const estaVencido = (pt: { creado_en?: string | null }) =>
+              pendientePartidoVencido(pt.creado_en, inicioMs);
+
             const esParticipante = confirmados.find(pt => pt.jugador_app_id === miJugadorId);
-            const invitacionPendiente = p.participantes.find(pt => pt.jugador_app_id === miJugadorId && !pt.confirmado && pt.solicitado_by === 'organizador');
-            const solicitudPendiente = p.participantes.find(pt => pt.jugador_app_id === miJugadorId && !pt.confirmado && pt.solicitado_by === 'jugador');
+            const invitacionPendiente = p.participantes.find(
+              pt => pt.jugador_app_id === miJugadorId && !pt.confirmado && pt.solicitado_by === 'organizador' && !estaVencido(pt),
+            );
+            const solicitudPendiente = p.participantes.find(
+              pt => pt.jugador_app_id === miJugadorId && !pt.confirmado && pt.solicitado_by === 'jugador' && !estaVencido(pt),
+            );
 
             // Solicitudes entrantes para el organizador
-            const solicitudesEntrantes = p.participantes.filter(pt => !pt.confirmado && pt.solicitado_by === 'jugador');
+            const solicitudesEntrantes = p.participantes.filter(
+              pt => !pt.confirmado && pt.solicitado_by === 'jugador' && !estaVencido(pt),
+            );
 
             return (
               <div
