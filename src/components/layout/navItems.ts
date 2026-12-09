@@ -83,6 +83,7 @@ export const navItems: NavItem[] = [
     modulo: 'reservas',
     children: [
       { label: 'Grilla del día', to: '/app/reservas', icon: CalendarClock },
+      { label: 'Reservas MatchGo', to: '/app/reservas-matchgo', icon: Smartphone, modulo: 'reservas' },
       { label: 'Turnos fijos', to: '/app/turnos-fijos', icon: Repeat },
     ],
   },

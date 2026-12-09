@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { UserPlus } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Paperclip, Upload, UserPlus } from 'lucide-react';
 import { useJugadorAmigos } from '../hooks/useJugadorAmigos';
 import { useReservasInvitaciones } from '../hooks/useReservasInvitaciones';
+import { useComprobantesReserva } from '../hooks/useComprobantesReserva';
 import { type MiReservaReal, formatFechaReserva, formatHoraReserva, labelEstado, colorEstado } from '../hooks/useMyReservas';
 
 interface DetalleReservaDrawerProps {
@@ -23,6 +24,27 @@ export function DetalleReservaDrawer({ r, onClose }: DetalleReservaDrawerProps) 
   const amigosDisponibles = amigosConfirmados.filter(
     (amigo) => !invitaciones.some((invitacion) => invitacion.invitado_jugador_app_id === amigo.id),
   );
+
+  // Comprobante de pago (seña por transferencia u otro medio fuera de MP).
+  const puedeSubirComprobante =
+    r.estado !== 'cancelada' &&
+    r.estado !== 'jugada' &&
+    r.club_confirmada_en === null;
+  const { comprobantes, subir: subirComprobante } = useComprobantesReserva(r.id);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [errorComprobante, setErrorComprobante] = useState<string | null>(null);
+
+  async function handleArchivoComprobante(file: File | undefined) {
+    if (!file) return;
+    setErrorComprobante(null);
+    try {
+      await subirComprobante.mutateAsync(file);
+    } catch (err) {
+      setErrorComprobante(err instanceof Error ? err.message : 'No se pudo subir el comprobante.');
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  }
 
   async function handleInvitarAmigo() {
     const amigo = amigosConfirmados.find((actual) => actual.id === amigoSeleccionadoId);
@@ -127,6 +149,68 @@ export function DetalleReservaDrawer({ r, onClose }: DetalleReservaDrawerProps) 
             </div>
           )}
         </div>
+
+        {/* Comprobante de pago — el club lo revisa antes de confirmar */}
+        {(puedeSubirComprobante || comprobantes.length > 0) && (
+          <div className="mb-6 rounded-2xl border border-slate-200 p-4">
+            <div className="mb-2 flex items-center gap-2">
+              <Paperclip className="h-4 w-4 text-slate-600" />
+              <h3 className="text-sm font-bold text-slate-800">Comprobante de pago</h3>
+            </div>
+            {comprobantes.length > 0 && (
+              <div className="mb-3 flex flex-wrap gap-2">
+                {comprobantes.map((c) => (
+                  <a
+                    key={c.id}
+                    href={c.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block h-16 w-16 overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
+                    title="Ver comprobante"
+                  >
+                    {c.mime_type?.startsWith('image/') ? (
+                      <img src={c.url} alt="Comprobante" className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center text-[10px] font-bold text-slate-500">
+                        PDF
+                      </span>
+                    )}
+                  </a>
+                ))}
+              </div>
+            )}
+            {puedeSubirComprobante && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
+                  className="hidden"
+                  onChange={(e) => void handleArchivoComprobante(e.target.files?.[0])}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={subirComprobante.isPending}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
+                >
+                  <Upload className="h-4 w-4" />
+                  {subirComprobante.isPending
+                    ? 'Subiendo…'
+                    : comprobantes.length > 0
+                      ? 'Agregar otro comprobante'
+                      : 'Subir comprobante de pago'}
+                </button>
+                <p className="mt-1.5 text-[11px] text-slate-400">
+                  Foto o PDF del comprobante de la seña (máx. 8 MB). El club lo revisa antes de confirmar tu turno.
+                </p>
+                {errorComprobante && (
+                  <p role="alert" className="mt-1 text-xs text-red-600">{errorComprobante}</p>
+                )}
+              </>
+            )}
+          </div>
+        )}
 
         {puedeInvitar && (
           <div className="mb-6 space-y-3 rounded-2xl border border-slate-200 p-4">

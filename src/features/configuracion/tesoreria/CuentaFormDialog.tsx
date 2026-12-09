@@ -84,7 +84,9 @@ function CuentaFormBody({ initialValue, onDone }: CuentaFormBodyProps) {
   );
   const [errors, setErrors] = useState<FieldErrors>({});
 
-  const isPending = crearMutation.isPending || actualizarMutation.isPending;
+  const isPending =
+    crearMutation.isPending ||
+    actualizarMutation.isPending;
 
   function setField<K extends keyof CuentaFormState>(
     key: K,

@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { useSession } from '@/features/auth';
 import { navItems, type NavItem, type NavSubItem } from './navItems';
 import { getPermiso } from '@/lib/permisos';
+import { useReservasMatchgoPendientesCount } from '@/features/reservas/hooks/useReservasMatchgo';
 
 interface SidebarProps {
   /** Ancho reducido: solo iconos, sin labels ni sub-items. */
@@ -248,6 +249,12 @@ interface SidebarSubItemProps {
 function SidebarSubItem({ sub, onNavigate }: SidebarSubItemProps) {
   const location = useLocation();
   const SubIcon = sub.icon;
+  // Badge rojo con la cantidad de reservas MatchGo pendientes de aprobación.
+  // El hook se llama siempre (regla de hooks) pero solo consulta cuando el
+  // sub-item es el de Reservas MatchGo.
+  const pendientesMatchgo = useReservasMatchgoPendientesCount(
+    sub.to === '/app/reservas-matchgo',
+  );
 
   // El sub-item está activo cuando pathname Y search coinciden con el
   // sub.to. Comparamos los params parseados.
@@ -268,6 +275,11 @@ function SidebarSubItem({ sub, onNavigate }: SidebarSubItemProps) {
     >
       {SubIcon && <SubIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
       <span className="truncate">{sub.label}</span>
+      {pendientesMatchgo > 0 && (
+        <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white">
+          {pendientesMatchgo > 99 ? '99+' : pendientesMatchgo}
+        </span>
+      )}
     </NavLink>
   );
 }

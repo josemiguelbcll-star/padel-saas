@@ -284,7 +284,7 @@ export function MovimientosCuentasPage() {
       r.concepto,
       r.detalle ?? '',
       r.usuario_nombre,
-      r.signo > 0 ? '+' : '-',
+      r.signo === 0 ? '' : r.signo > 0 ? '+' : '-',
       r.monto,
     ]);
 
@@ -732,13 +732,14 @@ export function MovimientosCuentasPage() {
                       <td
                         className={cn(
                           'py-2.5 px-4 text-right font-mono font-medium whitespace-nowrap tabular-nums text-sm',
-                          esIngreso
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
+                          r.signo === 0
+                            ? 'text-muted-foreground'
+                            : esIngreso
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-rose-600 dark:text-rose-400'
                         )}
                       >
-                        {esIngreso ? '+' : '-'}
-                        {fmtMoney(r.monto)}
+                        {r.signo === 0 ? '—' : `${esIngreso ? '+' : '-'}${fmtMoney(r.monto)}`}
                       </td>
                     </tr>
                   );
@@ -791,13 +792,16 @@ export function MovimientosCuentasPage() {
                   <div
                     className={cn(
                       'text-xl font-bold font-mono',
-                      movimientoDetalle.signo > 0
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-rose-600 dark:text-rose-400'
+                      movimientoDetalle.signo === 0
+                        ? 'text-muted-foreground'
+                        : movimientoDetalle.signo > 0
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-rose-600 dark:text-rose-400'
                     )}
                   >
-                    {movimientoDetalle.signo > 0 ? '+' : '-'}
-                    {fmtMoney(movimientoDetalle.monto)}
+                    {movimientoDetalle.signo === 0
+                      ? '—'
+                      : `${movimientoDetalle.signo > 0 ? '+' : '-'}${fmtMoney(movimientoDetalle.monto)}`}
                   </div>
                 </div>
                 <div className="text-right">

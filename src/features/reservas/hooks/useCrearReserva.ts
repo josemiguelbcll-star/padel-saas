@@ -3,6 +3,7 @@ import {
   useQueryClient,
   type UseMutationResult,
 } from '@tanstack/react-query';
+import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/lib/supabase';
 import { mapPostgrestError } from '@/lib/dbErrors';
 import type { EstadoReserva, MedioPago, Reserva } from '@/types/database';
@@ -101,7 +102,10 @@ export function useCrearReserva(): UseMutationResult<
         queryKey: ['movimientos-cuenta'],
       });
       // Disparar el envío de correo de confirmación de forma asíncrona
-      void fetch('/api/send-booking-email', {
+      const apiBase = Capacitor.isNativePlatform()
+        ? 'https://matchogo.vercel.app'
+        : '';
+      void fetch(`${apiBase}/api/send-booking-email`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
