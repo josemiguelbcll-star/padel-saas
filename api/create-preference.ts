@@ -144,6 +144,7 @@ export default async function handler(req: any, res: any) {
       external_reference: String(reserva_id),
       back_urls: backUrls,
       notification_url: webhookUrl.toString(),
+      binary_mode: true,
       expires: true,
       expiration_date_from: mpExpirationIso(new Date().toISOString()),
       expiration_date_to: mpExpirationIso(reserva.mp_expira_en),

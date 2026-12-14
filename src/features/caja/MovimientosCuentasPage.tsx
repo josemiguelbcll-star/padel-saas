@@ -4,6 +4,7 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
+  Ban,
   Building2,
   FileSpreadsheet,
   Loader2,
@@ -163,12 +164,18 @@ export function MovimientosCuentasPage() {
   const [search, setSearch] = useState('');
   const [movimientoDetalle, setMovimientoDetalle] = useState<MovimientoCuentaItem | null>(null);
 
-  // Corrección de cuenta (reasignar cobro de turno/clase a otra cuenta)
+  // Corrección de cuenta (reasignar cobro de turno/clase/mesa/venta a otra cuenta)
   const [corregirOpen, setCorregirOpen] = useState(false);
   const [corregirCuentaId, setCorregirCuentaId] = useState<number | ''>('');
   const [corregirMotivo, setCorregirMotivo] = useState('');
   const [corregirError, setCorregirError] = useState<string | null>(null);
   const [corregirPending, setCorregirPending] = useState(false);
+
+  // Anulación de cobro (fn_anular_cobro, 0204)
+  const [anularOpen, setAnularOpen] = useState(false);
+  const [anularMotivo, setAnularMotivo] = useState('');
+  const [anularError, setAnularError] = useState<string | null>(null);
+  const [anularPending, setAnularPending] = useState(false);
 
   const turnosQuery = useTurnosCajaHistorial();
   const turnosFiltrados = useMemo(() => {
@@ -308,15 +315,72 @@ export function MovimientosCuentasPage() {
   }
 
   // ── Corrección de cuenta ──────────────────────────────────────────────
+  // Orígenes corregibles: turno, clase, abono de mesa y pago de venta.
+  // Ojo: la vista llama 'venta' a los venta_pagos; el RPC espera 'venta_pago'.
   const esCorregible =
     movimientoDetalle !== null &&
     (movimientoDetalle.origen === 'reserva_pago' ||
-      movimientoDetalle.origen === 'clase_cobro');
+      movimientoDetalle.origen === 'clase_cobro' ||
+      movimientoDetalle.origen === 'mesa_cobro' ||
+      movimientoDetalle.origen === 'venta');
   const corregibleRefId =
     movimientoDetalle !== null && esCorregible
       ? Number(movimientoDetalle.id.split('_').pop())
       : null;
   const puedeCorregirCuenta = getPermiso(user, 'caja', 'editar');
+
+  // Anulable: mismos orígenes de cobro, solo ingresos (no reembolsos ni
+  // reversas, que ya son movimientos negativos).
+  const esAnulable =
+    movimientoDetalle !== null &&
+    movimientoDetalle.signo > 0 &&
+    (movimientoDetalle.origen === 'reserva_pago' ||
+      movimientoDetalle.origen === 'clase_cobro' ||
+      movimientoDetalle.origen === 'mesa_cobro' ||
+      movimientoDetalle.origen === 'venta');
+  const anulableRefId =
+    movimientoDetalle !== null && esAnulable
+      ? Number(movimientoDetalle.id.split('_').pop())
+      : null;
+  const puedeAnular = puedeCorregirCuenta && esAnulable && anulableRefId !== null && !Number.isNaN(anulableRefId);
+
+  function abrirAnulacion() {
+    if (!puedeAnular) return;
+    setAnularMotivo('');
+    setAnularError(null);
+    setAnularOpen(true);
+  }
+
+  async function handleAnularCobro() {
+    if (!movimientoDetalle || anulableRefId === null || Number.isNaN(anulableRefId)) {
+      return;
+    }
+    setAnularPending(true);
+    setAnularError(null);
+    try {
+      const { error } = await supabase.rpc('fn_anular_cobro', {
+        p_origen:
+          movimientoDetalle.origen === 'venta' ? 'venta_pago' : movimientoDetalle.origen,
+        p_id: anulableRefId,
+        p_motivo: anularMotivo.trim() === '' ? null : anularMotivo.trim(),
+      });
+      if (error) throw new Error(mapPostgrestError(error));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: MOVIMIENTOS_CUENTAS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: CUENTAS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ['caja-movimientos'] }),
+        queryClient.invalidateQueries({ queryKey: ['caja-abierta-resumen'] }),
+      ]);
+      setAnularOpen(false);
+      setMovimientoDetalle(null);
+    } catch (err) {
+      setAnularError(
+        err instanceof Error ? err.message : 'No se pudo anular el cobro.'
+      );
+    } finally {
+      setAnularPending(false);
+    }
+  }
   const cuentasParaCorregir = useMemo(
     () =>
       cuentas.filter(
@@ -346,7 +410,8 @@ export function MovimientosCuentasPage() {
     setCorregirError(null);
     try {
       const { error } = await supabase.rpc('fn_reasignar_cuenta_cobro', {
-        p_origen: movimientoDetalle.origen,
+        p_origen:
+          movimientoDetalle.origen === 'venta' ? 'venta_pago' : movimientoDetalle.origen,
         p_id: corregibleRefId,
         p_cuenta_id: Number(corregirCuentaId),
         p_motivo: corregirMotivo.trim() === '' ? null : corregirMotivo.trim(),
@@ -872,19 +937,33 @@ export function MovimientosCuentasPage() {
             </div>
           )}
 
-          <DialogFooter className="sm:justify-between">
-            {puedeCorregirCuenta && esCorregible && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={abrirCorreccion}
-                className="gap-1.5 border-amber-500/50 text-amber-600 hover:bg-amber-500/10 dark:text-amber-400"
-              >
-                <ArrowLeftRight className="h-4 w-4" />
-                Corregir cuenta
-              </Button>
-            )}
+          <DialogFooter className="sm:justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {puedeCorregirCuenta && esCorregible && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={abrirCorreccion}
+                  className="gap-1.5 border-amber-500/50 text-amber-600 hover:bg-amber-500/10 dark:text-amber-400"
+                >
+                  <ArrowLeftRight className="h-4 w-4" />
+                  Corregir cuenta
+                </Button>
+              )}
+              {puedeAnular && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={abrirAnulacion}
+                  className="gap-1.5 border-rose-500/50 text-rose-600 hover:bg-rose-500/10 dark:text-rose-400"
+                >
+                  <Ban className="h-4 w-4" />
+                  Anular cobro
+                </Button>
+              )}
+            </div>
             <Button
               type="button"
               variant="outline"
@@ -982,6 +1061,79 @@ export function MovimientosCuentasPage() {
             >
               {corregirPending && <Loader2 className="h-4 w-4 animate-spin" />}
               Confirmar corrección
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: anular cobro */}
+      <Dialog open={anularOpen} onOpenChange={setAnularOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Anular cobro</DialogTitle>
+          </DialogHeader>
+
+          {movimientoDetalle && (
+            <div className="space-y-4">
+              <div className="rounded-md border border-rose-500/30 bg-rose-500/5 p-3 text-sm space-y-1">
+                <p className="font-medium text-foreground">
+                  {movimientoDetalle.concepto}
+                </p>
+                <p className="text-muted-foreground">
+                  {fmtMoney(movimientoDetalle.monto)} ·{' '}
+                  {ORIGEN_LABELS[movimientoDetalle.origen]?.label ??
+                    movimientoDetalle.origen}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Cuenta: <span className="font-medium text-foreground">{movimientoDetalle.cuenta_nombre}</span>
+                  {' · '}Registrado por {movimientoDetalle.usuario_nombre}
+                </p>
+              </div>
+
+              <p className="text-xs text-muted-foreground">
+                El cobro se elimina del libro de cuentas y queda auditado.
+                Si ya fue cerrado en caja, solo un administrador puede
+                anularlo (con motivo) y se registra un ajuste compensatorio
+                en la caja abierta.
+              </p>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="anular-motivo">Motivo</Label>
+                <Input
+                  id="anular-motivo"
+                  value={anularMotivo}
+                  onChange={(e) => setAnularMotivo(e.target.value)}
+                  placeholder="Ej: cobro duplicado por error de carga"
+                  maxLength={200}
+                />
+              </div>
+
+              {anularError && (
+                <p className="text-sm text-destructive">{anularError}</p>
+              )}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setAnularOpen(false)}
+              disabled={anularPending}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              onClick={handleAnularCobro}
+              disabled={anularPending}
+              className="gap-1.5"
+            >
+              {anularPending && <Loader2 className="h-4 w-4 animate-spin" />}
+              Confirmar anulación
             </Button>
           </DialogFooter>
         </DialogContent>

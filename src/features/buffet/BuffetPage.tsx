@@ -595,6 +595,7 @@ export function BuffetPage() {
                                 <div className="flex items-center gap-2 text-[11px]">
                                   <span className="text-emerald-600 dark:text-emerald-400 tabular-nums">
                                     Abonado {currencyFmt.format(mAbonado)}
+                                    {(m.cobros?.length ?? 0) > 0 && ` (${m.cobros!.length} abono${m.cobros!.length > 1 ? 's' : ''})`}
                                   </span>
                                   {mPendiente > 0.01 && (
                                     <span className="text-amber-600 dark:text-amber-400 tabular-nums">
@@ -717,7 +718,10 @@ export function BuffetPage() {
         onSuccess={(venta) => {
           setCerrarOpen(false);
           clearCartMostrador();
-          setLastSale({ total: venta.monto_total, msg: 'Venta registrada por' });
+          setLastSale({
+            total: venta?.monto_total ?? 0,
+            msg: venta ? 'Venta registrada por' : 'Cortesía registrada por',
+          });
         }}
       />
 
@@ -732,8 +736,10 @@ export function BuffetPage() {
           setCerrarMesaOpen(false);
           setSelectedMesaId(null);
           setLastSale({
-            total: venta.monto_total,
-            msg: `${selectedMesa?.nombre ?? 'Mesa'} cobrada con éxito por`,
+            total: venta?.monto_total ?? 0,
+            msg: venta
+              ? `${selectedMesa?.nombre ?? 'Mesa'} cobrada con éxito por`
+              : `${selectedMesa?.nombre ?? 'Mesa'} cerrada (cortesía) por`,
           });
         }}
       />
