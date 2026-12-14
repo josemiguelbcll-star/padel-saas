@@ -9,7 +9,7 @@ interface CerrarMesaDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mesa: BuffetMesa | null;
-  onSuccess: (venta: Venta) => void;
+  onSuccess: (venta: Venta | null) => void;
 }
 
 /**

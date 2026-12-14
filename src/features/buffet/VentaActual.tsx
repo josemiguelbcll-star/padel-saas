@@ -2,6 +2,11 @@ import { Banknote, Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { ProductoConStock } from '@/types/database';
 import type { BuffetMesaCobro } from './hooks/useMesasBuffet';
+import {
+  cobroDestinoLabel,
+  cobroUsuarioNombre,
+  medioPagoLabel,
+} from './hooks/useMesasBuffet';
 import { productoVarianteLabel } from './productoVariante';
 
 const currencyFmt = new Intl.NumberFormat('es-AR', {
@@ -215,23 +220,31 @@ export function VentaActual({
                     .map((c) => (
                       <li
                         key={c.id}
-                        className="flex items-center gap-2 text-[11px]"
+                        className="flex items-start gap-2 text-[11px]"
                       >
-                        <span className="shrink-0 tabular-nums text-muted-foreground">
-                          {new Date(c.fecha_hora).toLocaleString('es-AR', {
-                            day: '2-digit',
-                            month: '2-digit',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                          {c.medio_pago}
-                          {c.observaciones ? ` · ${c.observaciones}` : ''}
-                        </span>
-                        <span className="shrink-0 font-medium tabular-nums text-foreground">
-                          {currencyFmt.format(Number(c.monto))}
-                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="shrink-0 tabular-nums text-muted-foreground">
+                              {new Date(c.fecha_hora).toLocaleString('es-AR', {
+                                day: '2-digit',
+                                month: '2-digit',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                            <span className="truncate font-medium text-foreground">
+                              {medioPagoLabel(c.medio_pago)}
+                            </span>
+                            <span className="shrink-0 font-semibold tabular-nums text-foreground">
+                              {currencyFmt.format(Number(c.monto))}
+                            </span>
+                          </div>
+                          <div className="truncate text-muted-foreground">
+                            → {cobroDestinoLabel(c)}
+                            {cobroUsuarioNombre(c) ? ` · por ${cobroUsuarioNombre(c)}` : ''}
+                            {c.observaciones ? ` · ${c.observaciones}` : ''}
+                          </div>
+                        </div>
                         {!readOnly && onAnularCobro && (
                           <button
                             type="button"

@@ -35,6 +35,56 @@ export interface BuffetMesaCobro {
   usuario_id: string | null;
   observaciones: string | null;
   fecha_hora: string;
+  /** Joins para mostrar "quién pagó y a qué cuenta" (PostgREST embed). */
+  cuenta?: { nombre: string } | { nombre: string }[] | null;
+  jugador?: { nombre: string } | { nombre: string }[] | null;
+  usuario?: { nombre: string } | { nombre: string }[] | null;
+}
+
+/** Nombre plano de una relación embebida de PostgREST (objeto o array de 1). */
+function relNombre(
+  rel: { nombre: string } | { nombre: string }[] | null | undefined,
+): string | null {
+  if (!rel) return null;
+  const obj = Array.isArray(rel) ? rel[0] : rel;
+  return obj?.nombre ?? null;
+}
+
+export const cobroCuentaNombre = (c: BuffetMesaCobro): string | null =>
+  relNombre(c.cuenta);
+export const cobroJugadorNombre = (c: BuffetMesaCobro): string | null =>
+  relNombre(c.jugador);
+export const cobroUsuarioNombre = (c: BuffetMesaCobro): string | null =>
+  relNombre(c.usuario);
+
+const MEDIO_PAGO_LABEL: Record<string, string> = {
+  efectivo: 'Efectivo',
+  transferencia: 'Transferencia',
+  mp: 'Mercado Pago',
+  tarjeta: 'Tarjeta',
+  cuenta_corriente: 'Cta. Cte.',
+  otro: 'Otro',
+};
+
+export function medioPagoLabel(medio: string | null | undefined): string {
+  if (!medio) return '—';
+  return MEDIO_PAGO_LABEL[medio] ?? medio;
+}
+
+/**
+ * A dónde fue la plata del abono:
+ *  - cuenta_id → nombre de la cuenta (caja, billetera, banco…)
+ *  - cta cte   → "Cta. Cte. · <jugador>"
+ *  - sin datos → el medio de pago como fallback.
+ */
+export function cobroDestinoLabel(c: BuffetMesaCobro): string {
+  const cuenta = cobroCuentaNombre(c);
+  if (cuenta) return cuenta;
+  const jugador = cobroJugadorNombre(c);
+  if (c.medio_pago === 'cuenta_corriente') {
+    return jugador ? `Cta. Cte. · ${jugador}` : 'Cta. Cte.';
+  }
+  return medioPagoLabel(c.medio_pago);
 }
 
 export interface BuffetMesa {
@@ -83,7 +133,12 @@ export function useMesas() {
             *,
             producto:productos(*)
           ),
-          cobros:buffet_mesa_cobros(*)
+          cobros:buffet_mesa_cobros(
+            *,
+            cuenta:cuentas(nombre),
+            jugador:jugadores(nombre),
+            usuario:usuarios(nombre)
+          )
         `)
         .eq('club_id', club.id)
         .eq('abierta', true)
@@ -284,19 +339,30 @@ export interface CerrarMesaInput {
     cuenta_id?: number | null;
     jugador_id?: number | null;
   }> | null;
+  /** Ítems de la mesa que se regalan (0203): van a cortesias sin cobro. */
+  cortesia?: {
+    entregado_por: string;
+    observaciones?: string | null;
+    items: Array<{ producto_id: number; cantidad: number }>;
+  } | null;
+  /** Clave única por intento de cobro (0203): evita ventas duplicadas
+   *  por doble submit/retry. */
+  clave_idempotencia?: string | null;
 }
 
 /**
  * Cierre de mesa con abonos previos (0188, RPC `fn_cerrar_venta_mesa`).
- * La venta se crea por el TOTAL de consumos pero venta_pagos solo
- * registra el saldo restante — los abonos ya están en
- * buffet_mesa_cobros con su propio turno/cuenta.
+ * La venta se crea por el total COBRABLE de consumos (los ítems de
+ * `cortesia` van al apartado Cortesías de Inventario sin cobro) y
+ * venta_pagos solo registra el saldo restante — los abonos ya están
+ * en buffet_mesa_cobros con su propio turno/cuenta. Si todo es
+ * cortesía no se crea venta y la RPC devuelve null.
  */
 export function useCerrarMesa() {
   const queryClient = useQueryClient();
 
-  return useMutation<Venta, Error, CerrarMesaInput>({
-    mutationFn: async ({ mesaId, medioPago, cuentaId, observaciones, jugadorId, pagos }) => {
+  return useMutation<Venta | null, Error, CerrarMesaInput>({
+    mutationFn: async ({ mesaId, medioPago, cuentaId, observaciones, jugadorId, pagos, cortesia, clave_idempotencia }) => {
       const { data, error } = await supabase.rpc('fn_cerrar_venta_mesa', {
         p_mesa_id: mesaId,
         p_medio_pago: medioPago,
@@ -307,12 +373,13 @@ export function useCerrarMesa() {
             : observaciones.trim(),
         p_jugador_id: jugadorId,
         p_pagos: pagos && pagos.length > 0 ? pagos : null,
+        p_cortesia: cortesia ?? null,
+        p_clave_idempotencia: clave_idempotencia ?? null,
       });
 
       if (error) throw new Error(mapPostgrestError(error));
-      if (!data) throw new Error('No recibimos confirmación de la venta registrada.');
-
-      return data as Venta;
+      // data null = cierre 100% cortesía (sin venta que devolver).
+      return (data ?? null) as Venta | null;
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['buffet-mesas'] });

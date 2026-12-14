@@ -105,7 +105,7 @@ export function DetalleReservaDrawer({ r, onClose }: DetalleReservaDrawerProps) 
         {r.mp_estado && (
           <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
             {r.mp_estado === 'pre_reserva' && (
-              <>Pre-reserva pendiente de pago. Vence {r.mp_expira_en ? new Date(r.mp_expira_en).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : 'en 10 minutos'}.</>
+              <>Pre-reserva pendiente de pago. Vence {r.mp_expira_en ? new Date(r.mp_expira_en).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : 'en 15 minutos'}.</>
             )}
             {r.mp_estado === 'pago_acreditado' && 'Seña acreditada. El club debe confirmar el turno.'}
             {r.mp_estado === 'pago_tardio' && 'El pago llegó fuera del plazo. El club debe revisar cómo resolver la reserva.'}

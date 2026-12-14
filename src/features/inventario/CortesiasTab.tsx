@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Gift, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -41,6 +41,13 @@ const fechaHoraFmt = new Intl.DateTimeFormat('es-AR', {
   minute: '2-digit',
 });
 
+function generarClaveIdempotencia(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 interface ItemCarrito extends CortesiaItemInput {
   producto: ProductoConStock;
 }
@@ -77,6 +84,9 @@ export function CortesiasTab() {
   const [aEliminar, setAEliminar] = useState<CortesiaConItems | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
+  // Clave de idempotencia por intento de registro (0204): estable entre
+  // reintentos del mismo submit, se regenera tras cada alta exitosa.
+  const claveIdempotenciaRef = useRef<string>(generarClaveIdempotencia());
 
   // Productos activos, ordenados por nombre, para el buscador.
   const productosActivos = useMemo(
@@ -206,6 +216,7 @@ export function CortesiasTab() {
       })),
       entregado_por: quien,
       observaciones: observaciones.trim() || null,
+      clave_idempotencia: claveIdempotenciaRef.current,
     };
     try {
       if (editando) {
@@ -218,6 +229,7 @@ export function CortesiasTab() {
         );
       } else {
         const creada = await registrar.mutateAsync(payload);
+        claveIdempotenciaRef.current = generarClaveIdempotencia();
         setExito(
           `Cortesía registrada: ${items.reduce((s, i) => s + i.cantidad, 0)} u. · ${currencyFmt.format(creada.costo_total)}`,
         );

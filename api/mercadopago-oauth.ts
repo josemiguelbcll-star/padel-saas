@@ -63,7 +63,7 @@ export default async function handler(req: any, res: any) {
     }
 
     const tokenData = await tokenResponse.json();
-    const { access_token, public_key } = tokenData;
+    const { access_token, public_key, refresh_token, expires_in } = tokenData;
 
     if (!access_token) {
       console.error('[mercadopago-oauth] Respuesta de token sin access_token:', tokenData);
@@ -128,6 +128,10 @@ export default async function handler(req: any, res: any) {
         titular_nombre: titularNombre || null,
         cbu: existingCbu,
         alias: existingAlias,
+        refresh_token: refresh_token || null,
+        token_expira_en: expires_in
+          ? new Date(Date.now() + Number(expires_in) * 1000).toISOString()
+          : null,
       });
 
     if (upsertError) {

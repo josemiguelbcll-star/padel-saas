@@ -82,6 +82,8 @@ interface CortesiaInput {
   items: CortesiaItemInput[];
   entregado_por: string;
   observaciones?: string | null;
+  /** Clave única por intento (0204): evita cortesías duplicadas por retry. */
+  clave_idempotencia?: string | null;
 }
 
 /**
@@ -100,6 +102,7 @@ export function useRegistrarCortesia(): UseMutationResult<
         p_items: input.items,
         p_entregado_por: input.entregado_por,
         p_observaciones: input.observaciones ?? null,
+        p_clave_idempotencia: input.clave_idempotencia ?? null,
       });
       if (error) throw new Error(mapPostgrestError(error));
       if (!data) throw new Error('La cortesía se registró pero no recibimos los datos.');

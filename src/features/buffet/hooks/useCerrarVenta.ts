@@ -27,6 +27,16 @@ export interface CerrarVentaInput {
   cuenta_id?: number | null;
   jugador_id?: number | null;
   pagos?: CerrarVentaPagoItem[] | null;
+  /** Ítems regalados (0203): van a cortesias sin cobro, atómico con la venta. */
+  cortesia?: {
+    entregado_por: string;
+    observaciones?: string | null;
+    items: CerrarVentaItem[];
+  } | null;
+  /** Clave única por intento de cobro (0203): evita ventas duplicadas
+   *  por doble submit/retry. Generar una por apertura del diálogo y
+   *  regenerarla tras un cobro exitoso. */
+  clave_idempotencia?: string | null;
 }
 
 /**
@@ -49,6 +59,8 @@ export function useCerrarVenta(): UseMutationResult<
         p_cuenta_id: input.cuenta_id ?? null,
         p_jugador_id: input.jugador_id ?? null,
         p_pagos: input.pagos && input.pagos.length > 0 ? input.pagos : null,
+        p_cortesia: input.cortesia ?? null,
+        p_clave_idempotencia: input.clave_idempotencia ?? null,
       });
       if (error) throw new Error(mapPostgrestError(error));
       if (!data) {

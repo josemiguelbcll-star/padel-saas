@@ -21,16 +21,21 @@ import {
   type CerrarVentaPagoItem,
 } from './hooks/useCerrarVenta';
 import {
+  cobroDestinoLabel,
+  cobroUsuarioNombre,
   mesaCobrado,
   mesaPendiente,
+  medioPagoLabel,
   useCerrarMesa,
   type BuffetMesa,
 } from './hooks/useMesasBuffet';
 import type { VentaItemEnriquecido } from './VentaActual';
 import { mapCuentaTipoToMedio } from './cuentaMedios';
+import { useRegistrarCortesia } from '@/features/inventario/hooks/useCortesias';
 import {
   CheckCircle2,
   AlertCircle,
+  Gift,
   Trash2,
   Split,
   CreditCard,
@@ -59,6 +64,13 @@ const MEDIO_PAGO_LABEL: Record<MedioPago, string> = {
   otro: 'Otro',
   mixto: 'Mixto',
 };
+
+function generarClaveIdempotencia(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
 
 function calcularPartesIguales(total: number, count: number): number[] {
   if (count <= 0) return [];
@@ -93,7 +105,8 @@ export interface CerrarVentaDialogProps {
   items: VentaItemEnriquecido[];
   total: number;
   mesa?: BuffetMesa | null;
-  onSuccess: (venta: Venta) => void;
+  /** null cuando el cierre es 100% cortesía (no se crea venta). */
+  onSuccess: (venta: Venta | null) => void;
 }
 
 /**
@@ -254,7 +267,7 @@ interface CerrarVentaBodyProps {
   items: VentaItemEnriquecido[];
   total: number;
   mesa?: BuffetMesa | null;
-  onSuccess: (venta: Venta) => void;
+  onSuccess: (venta: Venta | null) => void;
   onCancel: () => void;
 }
 
@@ -274,8 +287,6 @@ function CerrarVentaBody({
   // el total de consumos.
   const abonado = mesa ? mesaCobrado(mesa) : 0;
   const pendiente = mesa ? mesaPendiente(mesa) : total;
-  const totalACobrar = pendiente;
-  const mesaYaPaga = mesa !== null && pendiente <= 0.01;
 
   // Siempre se puede dividir entre personas (1 o más) o usar pago único
   const [esPagoMixto, setEsPagoMixto] = useState<boolean>(() => {
@@ -286,6 +297,51 @@ function CerrarVentaBody({
   const [selectedCuentaId, setSelectedCuentaId] = useState<number | null>(null);
   const [obs, setObs] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  // ── Cortesías por ítem (0203) ─────────────────────────────────────
+  // producto_id → cantidad regalada. Los ítems de cortesía no se cobran:
+  // en mesa van a cortesias/cortesia_items vía fn_cerrar_venta_mesa
+  // (p_cortesia); en mostrador viajan en p_cortesia de fn_cerrar_venta
+  // (atómico) — salvo cierre 100% cortesía, que usa fn_registrar_cortesia
+  // directo porque no hay venta que crear.
+  const [cortesiaCantidades, setCortesiaCantidades] = useState<
+    Record<number, number>
+  >({});
+  const [cortesiaPara, setCortesiaPara] = useState(() => mesa?.nombre ?? '');
+
+  const registrarCortesia = useRegistrarCortesia();
+
+  const itemsCortesia = useMemo(
+    () =>
+      items
+        .map((i) => ({
+          producto_id: i.producto.id,
+          cantidad: Math.min(
+            Math.max(0, Math.floor(cortesiaCantidades[i.producto.id] ?? 0)),
+            i.cantidad,
+          ),
+        }))
+        .filter((c) => c.cantidad > 0),
+    [items, cortesiaCantidades],
+  );
+  const hayCortesia = itemsCortesia.length > 0;
+
+  const montoCortesia = useMemo(() => {
+    const precioPorId = new Map(items.map((i) => [i.producto.id, i.producto.precio]));
+    return itemsCortesia.reduce(
+      (s, c) => s + (precioPorId.get(c.producto_id) ?? 0) * c.cantidad,
+      0,
+    );
+  }, [items, itemsCortesia]);
+
+  // Total a cobrar = pendiente − lo regalado. Para mesa, pendiente ya
+  // descuenta los abonos; las cortesías achican lo que falta cobrar.
+  const totalACobrar = pendiente - montoCortesia;
+  const mesaYaPaga = mesa !== null && totalACobrar <= 0.01;
+  // Mostrador donde TODO es cortesía: no se crea venta, solo el registro
+  // en Inventario → Cortesías (mismo resultado que mesaYaPaga pero sin mesa).
+  const todoCortesia = !mesa && hayCortesia && totalACobrar <= 0.01;
+  const cierreSinCobro = mesaYaPaga || todoCortesia;
 
   // Estado para asignación de persona en Pago Único
   const [singlePersonaTipo, setSinglePersonaTipo] = useState<TipoPersonaPago>('general');
@@ -392,7 +448,14 @@ function CerrarVentaBody({
 
   const cerrarMutation = useCerrarVenta();
   const cerrarMesaMutation = useCerrarMesa();
-  const isPending = cerrarMutation.isPending || cerrarMesaMutation.isPending;
+  // Clave de idempotencia por intento de cobro (0203): se mantiene entre
+  // reintentos del mismo submit y se regenera tras cada venta exitosa,
+  // así un doble click o retry de red no puede duplicar la venta.
+  const claveIdempotenciaRef = useRef<string>(generarClaveIdempotencia());
+  const isPending =
+    cerrarMutation.isPending ||
+    cerrarMesaMutation.isPending ||
+    registrarCortesia.isPending;
 
   // ── Cálculo del monto de cada persona según su modalidad ────────────
   function getMontoPersona(p: PersonaCobro): number {
@@ -527,11 +590,41 @@ function CerrarVentaBody({
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setError(null);
+    const claveIdempotencia = claveIdempotenciaRef.current;
 
     if (items.length === 0) {
       setError('No hay productos cargados para cobrar.');
       return;
     }
+
+    // ── Cortesías por ítem ────────────────────────────────────────────
+    if (hayCortesia && !cortesiaPara.trim()) {
+      setError('Indicá quién recibe la cortesía.');
+      return;
+    }
+    if (totalACobrar < -0.01) {
+      setError('Las cantidades de cortesía superan el total a cobrar. Revisá los regalos.');
+      return;
+    }
+
+    // Ítems cobrados = items − regalos (solo cantidades > 0).
+    const cortesiaPorProducto = new Map(
+      itemsCortesia.map((c) => [c.producto_id, c.cantidad]),
+    );
+    const rpcItems: CerrarVentaItem[] = items
+      .map((i) => ({
+        producto_id: i.producto.id,
+        cantidad: i.cantidad - (cortesiaPorProducto.get(i.producto.id) ?? 0),
+      }))
+      .filter((i) => i.cantidad > 0);
+
+    const cortesiaPayload = hayCortesia
+      ? {
+          entregado_por: cortesiaPara.trim(),
+          observaciones: obs.trim() || null,
+          items: itemsCortesia,
+        }
+      : null;
 
     // Mesa ya paga por abonos previos → cierre directo sin cobro.
     if (mesaYaPaga && mesa) {
@@ -543,7 +636,10 @@ function CerrarVentaBody({
           observaciones: obs.trim() === '' ? null : obs.trim(),
           jugadorId: null,
           pagos: null,
+          cortesia: cortesiaPayload,
+          clave_idempotencia: claveIdempotencia,
         });
+        claveIdempotenciaRef.current = generarClaveIdempotencia();
         onSuccess(venta);
       } catch (err) {
         setError(
@@ -555,10 +651,27 @@ function CerrarVentaBody({
       return;
     }
 
-    const rpcItems: CerrarVentaItem[] = items.map((i) => ({
-      producto_id: i.producto.id,
-      cantidad: i.cantidad,
-    }));
+    // Mostrador 100% cortesía: no hay venta que crear, solo registrar
+    // la entrega en el apartado Cortesías (descuenta stock).
+    if (!mesa && rpcItems.length === 0) {
+      try {
+        await registrarCortesia.mutateAsync({
+          items: itemsCortesia,
+          entregado_por: cortesiaPara.trim(),
+          observaciones: obs.trim() || null,
+          clave_idempotencia: claveIdempotencia,
+        });
+        claveIdempotenciaRef.current = generarClaveIdempotencia();
+        onSuccess(null);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'No pudimos registrar la cortesía.',
+        );
+      }
+      return;
+    }
 
     if (esPagoMixto) {
       // Permitir 1 o más personas sin forzar a mínimo 2
@@ -650,6 +763,8 @@ function CerrarVentaBody({
               observaciones: obsFinal,
               jugadorId: primerJugadorId,
               pagos: rpcPagos,
+              cortesia: cortesiaPayload,
+              clave_idempotencia: claveIdempotencia,
             })
           : await cerrarMutation.mutateAsync({
               items: rpcItems,
@@ -657,6 +772,8 @@ function CerrarVentaBody({
               observaciones: obsFinal,
               jugador_id: primerJugadorId,
               pagos: rpcPagos,
+              cortesia: cortesiaPayload,
+              clave_idempotencia: claveIdempotencia,
             });
 
         // Invalidar inmediatamente consultas de caja para reflejar los cobros
@@ -664,6 +781,7 @@ function CerrarVentaBody({
         void queryClient.invalidateQueries({ queryKey: ['caja-movimientos'] });
         void queryClient.invalidateQueries({ queryKey: ['caja-abierta-resumen'] });
 
+        claveIdempotenciaRef.current = generarClaveIdempotencia();
         onSuccess(venta);
       } catch (err) {
         setError(
@@ -704,6 +822,8 @@ function CerrarVentaBody({
                   ? singleJugador?.id ?? null
                   : null,
               pagos: null,
+              cortesia: cortesiaPayload,
+              clave_idempotencia: claveIdempotencia,
             })
           : await cerrarMutation.mutateAsync({
               items: rpcItems,
@@ -715,6 +835,8 @@ function CerrarVentaBody({
                   ? singleJugador?.id ?? null
                   : null,
               pagos: null,
+              cortesia: cortesiaPayload,
+              clave_idempotencia: claveIdempotencia,
             });
 
         // Invalidar inmediatamente consultas de caja para reflejar los cobros
@@ -722,6 +844,7 @@ function CerrarVentaBody({
         void queryClient.invalidateQueries({ queryKey: ['caja-movimientos'] });
         void queryClient.invalidateQueries({ queryKey: ['caja-abierta-resumen'] });
 
+        claveIdempotenciaRef.current = generarClaveIdempotencia();
         onSuccess(venta);
       } catch (err) {
         setError(
@@ -782,28 +905,125 @@ function CerrarVentaBody({
           ))}
         </div>
 
+        {/* Cortesías por ítem (0203): se registran en Inventario →
+            Cortesías sin cobro ni medio de pago. */}
+        <div className="space-y-1.5 rounded-md border border-dashed border-amber-500/40 bg-amber-500/5 p-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+              <Gift className="h-3.5 w-3.5 text-amber-600" />
+              Cortesías (se suman en Inventario → Cortesías, sin cobro)
+            </span>
+            {montoCortesia > 0.004 && (
+              <span className="text-[11px] font-semibold text-amber-600 tabular-nums">
+                {currencyFmt.format(montoCortesia)} de regalo
+              </span>
+            )}
+          </div>
+          <div className="space-y-1">
+            {items.map((item) => {
+              const cant = Math.min(
+                Math.max(0, Math.floor(cortesiaCantidades[item.producto.id] ?? 0)),
+                item.cantidad,
+              );
+              return (
+                <div
+                  key={`cort-${item.producto.id}`}
+                  className="flex items-center justify-between gap-2 text-xs"
+                >
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                    {item.cantidad}× {item.producto.nombre}
+                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span className="text-[10px] text-muted-foreground">Regalo:</span>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={item.cantidad}
+                      step={1}
+                      inputMode="numeric"
+                      value={cant === 0 ? '' : cant}
+                      onChange={(e) => {
+                        const v = Math.floor(Number(e.target.value));
+                        setCortesiaCantidades((prev) => ({
+                          ...prev,
+                          [item.producto.id]: Number.isFinite(v)
+                            ? Math.max(0, Math.min(item.cantidad, v))
+                            : 0,
+                        }));
+                      }}
+                      disabled={isPending}
+                      className="h-7 w-14 px-1.5 text-right text-xs tabular-nums"
+                      aria-label={`Cantidad de cortesía de ${item.producto.nombre}`}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {hayCortesia && (
+            <Input
+              type="text"
+              value={cortesiaPara}
+              onChange={(e) => setCortesiaPara(e.target.value)}
+              disabled={isPending}
+              placeholder="¿A nombre de quién es la cortesía?"
+              className="h-8 text-xs"
+            />
+          )}
+        </div>
+
         {/* Abonos previos de la mesa (0188) */}
         {mesa && abonado > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs">
-            <span className="text-muted-foreground">
-              Ya abonado:{' '}
-              <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">
-                {currencyFmt.format(abonado)}
-              </strong>
-            </span>
-            <span className="text-muted-foreground">
-              Restante a cobrar:{' '}
-              <strong className="text-amber-600 dark:text-amber-400 tabular-nums">
-                {currencyFmt.format(pendiente)}
-              </strong>
-            </span>
+          <div className="rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-muted-foreground">
+                Ya abonado:{' '}
+                <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">
+                  {currencyFmt.format(abonado)}
+                </strong>
+              </span>
+              <span className="text-muted-foreground">
+                Restante a cobrar:{' '}
+                <strong className="text-amber-600 dark:text-amber-400 tabular-nums">
+                  {currencyFmt.format(totalACobrar)}
+                </strong>
+              </span>
+            </div>
+            {(mesa.cobros ?? []).length > 0 && (
+              <ul className="space-y-1 border-t border-emerald-500/20 pt-1.5">
+                {[...mesa.cobros]
+                  .sort((a, b) => a.fecha_hora.localeCompare(b.fecha_hora))
+                  .map((c) => (
+                    <li key={c.id} className="flex items-baseline gap-2">
+                      <span className="shrink-0 tabular-nums text-muted-foreground">
+                        {new Date(c.fecha_hora).toLocaleString('es-AR', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                        {medioPagoLabel(c.medio_pago)} → {cobroDestinoLabel(c)}
+                        {cobroUsuarioNombre(c) ? ` · ${cobroUsuarioNombre(c)}` : ''}
+                        {c.observaciones ? ` · ${c.observaciones}` : ''}
+                      </span>
+                      <span className="shrink-0 font-medium tabular-nums text-foreground">
+                        {currencyFmt.format(Number(c.monto))}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            )}
           </div>
         )}
 
-        {mesaYaPaga ? (
+        {cierreSinCobro ? (
           <div className="rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm text-foreground">
             <CheckCircle2 className="mr-1.5 inline h-4 w-4 text-emerald-600" />
-            La mesa ya está paga: se cerrará sin registrar un cobro nuevo.
+            {mesaYaPaga
+              ? 'La mesa ya está paga: se cerrará sin registrar un cobro nuevo.'
+              : 'Todo es cortesía: se registrará en Inventario → Cortesías sin cobro.'}
           </div>
         ) : (
           <>
@@ -1391,6 +1611,7 @@ function CerrarVentaBody({
                       Cliente
                     </span>
                   </button>
+
                 </div>
               ) : (
                 <div className="space-y-2">
