@@ -37,6 +37,8 @@ export interface RegistrarGastoInput {
    *  en efectivo. Opcional: se pasa solo si hay caja abierta. */
   cuenta_id?: number | null;
   turnoCajaIdParaInvalidate?: number | null;
+  /** 0207: unidad de negocio del gasto. NULL = la de la categoría. */
+  unidad_id?: number | null;
 }
 
 /**
@@ -75,6 +77,8 @@ export function useRegistrarGasto(): UseMutationResult<
         p_medio_pago: input.medio_pago ?? null,
         p_fecha_vencimiento: input.fecha_vencimiento ?? null,
         p_gasto_recurrente_id: input.gasto_recurrente_id ?? null,
+        p_cuenta_id: input.cuenta_id ?? null,
+        p_unidad_id: input.unidad_id ?? null,
       });
       if (error) throw new Error(mapPostgrestError(error));
       if (!data) {

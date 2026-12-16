@@ -6,6 +6,7 @@ import {
   Receipt,
   ShoppingBag,
   Trash2,
+  Wrench,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,6 +34,7 @@ import { useCompras, type CompraListaFila } from './hooks/useCompras';
 import { useCancelarOC } from './hooks/useCancelarOC';
 import { NuevaOCDialog } from './NuevaOCDialog';
 import { RecibirOCDialog } from './RecibirOCDialog';
+import { CorregirOCDialog } from './CorregirOCDialog';
 import { DetalleCompraDialog } from './DetalleCompraDialog';
 
 const currencyFmt = new Intl.NumberFormat('es-AR', {
@@ -123,6 +125,7 @@ export function ComprasTab() {
   /** Compra en edición. Si !== null, el NuevaOCDialog se abre en modo edit. */
   const [editandoCompra, setEditandoCompra] = useState<Compra | null>(null);
   const [recibirCompraId, setRecibirCompraId] = useState<number | null>(null);
+  const [corregirCompraId, setCorregirCompraId] = useState<number | null>(null);
   const [detalleId, setDetalleId] = useState<number | null>(null);
   const [cancelandoFila, setCancelandoFila] = useState<CompraListaFila | null>(null);
 
@@ -197,6 +200,7 @@ export function ComprasTab() {
           onEditar={openEditarFila}
           onCancelar={(f) => setCancelandoFila(f)}
           onRecibir={(c) => setRecibirCompraId(c.id)}
+          onCorregir={(c) => setCorregirCompraId(c.id)}
           puedeGestionar={puedeGestionarOC}
           esAdmin={esAdmin}
         />
@@ -223,6 +227,14 @@ export function ComprasTab() {
           if (!o) setRecibirCompraId(null);
         }}
         compraId={recibirCompraId}
+      />
+
+      <CorregirOCDialog
+        open={corregirCompraId !== null}
+        onOpenChange={(o) => {
+          if (!o) setCorregirCompraId(null);
+        }}
+        compraId={corregirCompraId}
       />
 
       <DetalleCompraDialog
@@ -417,6 +429,7 @@ interface ComprasTableProps {
   onEditar: (c: CompraListaFila) => void;
   onCancelar: (c: CompraListaFila) => void;
   onRecibir: (c: CompraListaFila) => void;
+  onCorregir: (c: CompraListaFila) => void;
   puedeGestionar: boolean;
   esAdmin: boolean;
 }
@@ -427,6 +440,7 @@ function ComprasTable({
   onEditar,
   onCancelar,
   onRecibir,
+  onCorregir,
   puedeGestionar,
   esAdmin,
 }: ComprasTableProps) {
@@ -479,6 +493,7 @@ function ComprasTable({
                 onEditar={() => onEditar(c)}
                 onCancelar={() => onCancelar(c)}
                 onRecibir={() => onRecibir(c)}
+                onCorregir={() => onCorregir(c)}
                 puedeGestionar={puedeGestionar}
                 esAdmin={esAdmin}
               />
@@ -496,6 +511,7 @@ interface ComprasRowProps {
   onEditar: () => void;
   onCancelar: () => void;
   onRecibir: () => void;
+  onCorregir: () => void;
   puedeGestionar: boolean;
   esAdmin: boolean;
 }
@@ -506,6 +522,7 @@ function ComprasRow({
   onEditar,
   onCancelar,
   onRecibir,
+  onCorregir,
   puedeGestionar,
   esAdmin,
 }: ComprasRowProps) {
@@ -641,6 +658,30 @@ function ComprasRow({
                   Ver
                 </Button>
               )}
+            </>
+          ) : c.estado === 'recibida' ? (
+            <>
+              {esAdmin && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onCorregir}
+                  aria-label={`Corregir OC #${c.id}`}
+                  title="Corregir ítems de la recepción"
+                >
+                  <Wrench className="h-3.5 w-3.5" />
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onClick}
+                aria-label={`Ver detalle de compra #${c.id}`}
+              >
+                Ver
+              </Button>
             </>
           ) : (
             <Button
