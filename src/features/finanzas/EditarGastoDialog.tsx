@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { useCategoriasGasto } from './hooks/useCategoriasGasto';
 import { useActualizarGasto } from './hooks/useActualizarGasto';
 import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
-import { useUnidadesNegocio } from '@/features/configuracion/hooks/useUnidadesNegocio';
+import { useUnidadesNegocio } from './hooks/useUnidadesNegocio';
 import type { Gasto, MedioPago } from '@/types/database';
 import { MEDIO_PAGO_LABEL, MEDIOS_PAGO } from './finanzasSchemas';
 
