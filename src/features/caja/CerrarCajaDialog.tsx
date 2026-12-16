@@ -68,6 +68,8 @@ export function CerrarCajaDialog({
   const [contadoAccion, setContadoAccion] = useState<'' | 'pasa' | 'retiro' | 'deposito'>('pasa');
   const [contadoMontoStr, setContadoMontoStr] = useState('');
   const [contadoCuentaId, setContadoCuentaId] = useState<number | null>(null);
+  // 0205: cuenta de origen del retiro (default = caja física).
+  const [retiroCuentaId, setRetiroCuentaId] = useState<number | null>(null);
   const [errors, setErrors] = useState<
     Partial<
       Record<
@@ -97,6 +99,7 @@ export function CerrarCajaDialog({
       setContadoAccion('pasa');
       setContadoMontoStr('');
       setContadoCuentaId(null);
+      setRetiroCuentaId(null);
       setErrors({});
     }
   }, [open]);
@@ -118,6 +121,9 @@ export function CerrarCajaDialog({
   const esSobrante = (diferenciaPreview ?? 0) > 0.01;
   const cuentasActivas = (cuentasQuery.data ?? []).filter((c) => c.activa);
   const cuentasNoCaja = cuentasActivas.filter((c) => !c.es_caja_fisica);
+  const cuentaCajaFisica = cuentasActivas.find((c) => c.es_caja_fisica) ?? null;
+  // 0205: origen del retiro — default la caja física si no se eligió otra.
+  const retiroCuentaEffective = retiroCuentaId ?? cuentaCajaFisica?.id ?? null;
 
   // 0190: salida del efectivo contado → próxima apertura = contado − salida.
   const hayContado = contadoNum !== null && contadoNum > 0.005;
@@ -199,7 +205,11 @@ export function CerrarCajaDialog({
         contadoAccion: saleEfectivo ? contadoAccion : 'pasa',
         contadoMonto: saleEfectivo ? salidaEfectivo : null,
         contadoCuentaId:
-          saleEfectivo && contadoAccion === 'deposito' ? contadoCuentaId : null,
+          saleEfectivo && contadoAccion === 'deposito'
+            ? contadoCuentaId
+            : saleEfectivo && contadoAccion === 'retiro'
+              ? retiroCuentaEffective
+              : null,
       });
       onOpenChange(false);
     } catch (err) {
@@ -453,7 +463,7 @@ export function CerrarCajaDialog({
                 </div>
                 <p className="text-[11px] text-muted-foreground">
                   {contadoAccion === 'retiro' &&
-                    'Registra un retiro (resta del resultado del club y del saldo de caja).'}
+                    'Registra un retiro del club (resta del resultado y del saldo de la cuenta elegida).'}
                   {contadoAccion === 'deposito' &&
                     'Transfiere el efectivo de caja a la cuenta elegida.'}
                   {contadoAccion === 'pasa' &&
@@ -518,6 +528,40 @@ export function CerrarCajaDialog({
                           {errors.contadoCuenta}
                         </p>
                       )}
+                    </div>
+                  )}
+
+                  {contadoAccion === 'retiro' && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="retiro-cuenta" className="text-xs">
+                        Cuenta de origen del retiro{' '}
+                        <span className="font-normal text-muted-foreground">
+                          (por defecto la caja)
+                        </span>
+                      </Label>
+                      <select
+                        id="retiro-cuenta"
+                        value={retiroCuentaEffective ?? ''}
+                        onChange={(e) =>
+                          setRetiroCuentaId(
+                            e.target.value === '' ? null : Number(e.target.value),
+                          )
+                        }
+                        disabled={pending}
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <option value="">Caja (efectivo)</option>
+                        {cuentasActivas.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.nombre}
+                            {c.es_caja_fisica ? ' (caja)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="text-[11px] text-muted-foreground">
+                        El retiro descuenta el saldo de la cuenta elegida en el
+                        libro de cuentas.
+                      </p>
                     </div>
                   )}
                 </>
