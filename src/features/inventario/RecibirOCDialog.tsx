@@ -58,52 +58,13 @@ function todayISO(): string {
   return `${y}-${m}-${day}`;
 }
 
-function makeUid(): string {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
-    return crypto.randomUUID();
-  }
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
-/**
- * Cálculo del PPP por unidad según condición fiscal del club. DEBE
- * coincidir EXACTAMENTE con la lógica de fn_recibir_oc (0041):
- *
- *   responsable_inscripto → ROUND(costo_por_bulto / unidades_por_bulto, 2)
- *   monotributista         → ROUND(costo_por_bulto * (1 + tasa_iva/100)
- *                                  / unidades_por_bulto, 2)
- *
- * Se usa para mostrar al admin EN VIVO qué costo va a entrar al PPP
- * del producto, antes de confirmar la recepción.
- */
-function computeCostoPpp(
-  costoPorBulto: number,
-  unidadesPorBulto: number,
-  tasaIva: number,
-  condicionFiscal: CondicionFiscalClub,
-): number {
-  if (condicionFiscal === 'responsable_inscripto') {
-    return Math.round((costoPorBulto / unidadesPorBulto) * 100) / 100;
-  }
-  return Math.round(
-    ((costoPorBulto * (1 + tasaIva / 100)) / unidadesPorBulto) * 100,
-  ) / 100;
-}
-
-// ─────────────────────────────────────────────────────────────────────
-// Estado del formulario
-// ─────────────────────────────────────────────────────────────────────
-
-interface ItemFormState {
-  uid: string;
-  producto_id: number | null;
-  suelta: boolean;
-  cantidad_bultos: string;
-  unidades_por_bulto: string;
-  costo_por_bulto: string;
-  /** Porcentaje 0-100 como string del input. */
-  tasa_iva: string;
-}
+import {
+  computeItemCalc,
+  EMPTY_CALC,
+  makeUid,
+  type ItemCalc,
+  type ItemFormState,
+} from './ocItems';
 
 type ModoPago = 'al_contado' | 'a_plazo';
 
@@ -225,61 +186,6 @@ function computePlan(
   const cuota_ultima = round2(monto_resto - cuota_base * (cantidad - 1));
   const hay_residuo = cuota_base !== cuota_ultima;
   return { anticipo, cuota_base, cuota_ultima, monto_resto, hay_residuo };
-}
-
-interface ItemCalc {
-  cantidad: number | null;
-  costo_unitario_neto: number | null;
-  subtotal_neto: number | null;
-  subtotal_iva: number | null;
-  subtotal_total: number | null;
-  costo_unit_ppp: number | null;
-  incompleto: boolean;
-}
-
-const EMPTY_CALC: ItemCalc = {
-  cantidad: null,
-  costo_unitario_neto: null,
-  subtotal_neto: null,
-  subtotal_iva: null,
-  subtotal_total: null,
-  costo_unit_ppp: null,
-  incompleto: true,
-};
-
-function computeItemCalc(
-  it: ItemFormState,
-  condicionFiscal: CondicionFiscalClub,
-): ItemCalc {
-  const bultos = it.cantidad_bultos.trim() === '' ? NaN : Number(it.cantidad_bultos);
-  const und = it.suelta ? 1 : it.unidades_por_bulto.trim() === '' ? NaN : Number(it.unidades_por_bulto);
-  const costo = it.costo_por_bulto.trim() === '' ? NaN : Number(it.costo_por_bulto);
-  const tasa = it.tasa_iva.trim() === '' ? NaN : Number(it.tasa_iva);
-
-  const valid =
-    Number.isFinite(bultos) && bultos > 0 &&
-    Number.isFinite(und) && und > 0 &&
-    Number.isFinite(costo) && costo >= 0 &&
-    Number.isFinite(tasa) && tasa >= 0 && tasa <= 100;
-
-  if (!valid) return EMPTY_CALC;
-
-  const cantidad = Math.trunc(bultos * und);
-  const costo_unitario_neto = Math.round((costo / und) * 100) / 100;
-  const subtotal_neto = Math.round(bultos * costo * 100) / 100;
-  const subtotal_iva = Math.round((subtotal_neto * tasa) / 100 * 100) / 100;
-  const subtotal_total = Math.round((subtotal_neto + subtotal_iva) * 100) / 100;
-  const costo_unit_ppp = computeCostoPpp(costo, und, tasa, condicionFiscal);
-
-  return {
-    cantidad,
-    costo_unitario_neto,
-    subtotal_neto,
-    subtotal_iva,
-    subtotal_total,
-    costo_unit_ppp,
-    incompleto: false,
-  };
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -846,7 +752,7 @@ interface ItemsSectionProps {
   onRemoveItem: (uid: string) => void;
 }
 
-function ItemsSection({
+export function ItemsSection({
   items,
   calcs,
   productosDisponibles,

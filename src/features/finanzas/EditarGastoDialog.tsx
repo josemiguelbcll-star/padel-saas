@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { useCategoriasGasto } from './hooks/useCategoriasGasto';
 import { useActualizarGasto } from './hooks/useActualizarGasto';
 import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
+import { useUnidadesNegocio } from './hooks/useUnidadesNegocio';
 import type { Gasto, MedioPago } from '@/types/database';
 import { MEDIO_PAGO_LABEL, MEDIOS_PAGO } from './finanzasSchemas';
 
@@ -26,6 +27,7 @@ interface EditarGastoDialogProps {
 
 interface GastoEditState {
   categoria_id: number | null;
+  unidad_id: number | null;
   monto: string;
   fecha_gasto: string;
   proveedor: string;
@@ -42,11 +44,13 @@ export function EditarGastoDialog({
   gasto,
 }: EditarGastoDialogProps) {
   const categoriasQuery = useCategoriasGasto();
+  const unidadesQuery = useUnidadesNegocio();
   const cuentasQuery = useCuentas();
   const actualizarMutation = useActualizarGasto();
 
   const [state, setState] = useState<GastoEditState>({
     categoria_id: null,
+    unidad_id: null,
     monto: '',
     fecha_gasto: '',
     proveedor: '',
@@ -64,6 +68,7 @@ export function EditarGastoDialog({
     if (gasto && open) {
       setState({
         categoria_id: gasto.categoria_id,
+        unidad_id: gasto.unidad_id,
         monto: String(gasto.monto),
         fecha_gasto: gasto.fecha_gasto,
         proveedor: gasto.proveedor ?? '',
@@ -116,6 +121,7 @@ export function EditarGastoDialog({
       await actualizarMutation.mutateAsync({
         gasto_id: gasto.id,
         categoria_id: state.categoria_id!,
+        unidad_id: state.unidad_id,
         monto: parseFloat(state.monto),
         fecha_gasto: state.fecha_gasto,
         fecha_pago: state.pagado ? state.fecha_pago : null,
@@ -137,6 +143,17 @@ export function EditarGastoDialog({
   }
 
   const categorias = (categoriasQuery.data ?? []).filter((c) => c.activa || c.id === gasto?.categoria_id);
+  const unidades = unidadesQuery.data ?? [];
+  const unidadesActivas = unidades.filter((u) => u.activa);
+  const categoriaSel = categorias.find((c) => c.id === state.categoria_id) ?? null;
+  const unidadDeCategoria =
+    categoriaSel != null
+      ? (unidades.find((u) => u.id === categoriaSel.unidad_id) ?? null)
+      : null;
+  const unidadEffective = state.unidad_id ?? unidadDeCategoria?.id ?? null;
+  const unidadEffectiveNombre =
+    unidades.find((u) => u.id === unidadEffective)?.nombre ??
+    (unidadDeCategoria?.nombre ?? null);
   const pending = actualizarMutation.isPending;
 
   return (
@@ -157,7 +174,13 @@ export function EditarGastoDialog({
               id="edit-gasto-categoria"
               value={state.categoria_id ?? ''}
               onChange={(e) =>
-                setState({ ...state, categoria_id: e.target.value === '' ? null : Number(e.target.value) })
+                setState({
+                  ...state,
+                  categoria_id: e.target.value === '' ? null : Number(e.target.value),
+                  // Al cambiar de categoría la unidad vuelve a la
+                  // predeterminada de la nueva categoría.
+                  unidad_id: null,
+                })
               }
               disabled={pending}
               required
@@ -165,15 +188,58 @@ export function EditarGastoDialog({
               className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <option value="">— Elegí una categoría —</option>
-              {categorias.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
+              {categorias.map((c) => {
+                const unidadCat = unidades.find((u) => u.id === c.unidad_id);
+                return (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                    {unidadCat ? ` · ${unidadCat.nombre}` : ''}
+                  </option>
+                );
+              })}
             </select>
             {errors.categoria_id && (
               <p role="alert" className="text-xs text-destructive">{errors.categoria_id}</p>
             )}
+          </div>
+
+          {/* 0207: unidad de negocio del gasto (opcional — default la de
+              la categoría, se puede cargar a otra unidad). */}
+          <div className="space-y-1">
+            <Label htmlFor="edit-gasto-unidad">Unidad de negocio</Label>
+            <select
+              id="edit-gasto-unidad"
+              value={unidadEffective ?? ''}
+              onChange={(e) =>
+                setState({
+                  ...state,
+                  unidad_id: e.target.value === '' ? null : Number(e.target.value),
+                })
+              }
+              disabled={pending || !state.categoria_id}
+              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <option value="">
+                {categoriaSel
+                  ? `La de la categoría (${unidadEffectiveNombre ?? '—'})`
+                  : 'Elegí primero una categoría'}
+              </option>
+              {unidadesActivas.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.nombre}
+                </option>
+              ))}
+              {unidadEffective !== null &&
+                !unidadesActivas.some((u) => u.id === unidadEffective) && (
+                  <option value={unidadEffective}>
+                    {unidadEffectiveNombre ?? `Unidad #${unidadEffective}`}
+                  </option>
+                )}
+            </select>
+            <p className="text-[11px] text-muted-foreground">
+              Por defecto el gasto va a la unidad de la categoría elegida;
+              podés cargarlo a otra unidad del club.
+            </p>
           </div>
 
           {/* Monto y Fecha del gasto */}

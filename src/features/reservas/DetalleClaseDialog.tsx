@@ -31,6 +31,7 @@ import { useQuery } from '@tanstack/react-query';
 import type {
   Cancha,
   ClaseCobro,
+  ClaseConsumo,
   ClaseOcurrenciaAlumno,
   MedioPago,
   TipoRepartoConsumo,
@@ -130,6 +131,19 @@ function getAlumnoNombre(a: ClaseOcurrenciaAlumno): string {
 function getAlumnoInicial(nombre: string): string {
   const trimmed = nombre.trim();
   return trimmed ? trimmed.charAt(0).toUpperCase() : 'A';
+}
+
+/**
+ * 0206: parte que le toca a un alumno de un consumo dividido entre un
+ * subconjunto (clase_alumnos_ids). La RPC guarda el array ordenado; la
+ * división usa el mismo prorrateo exacto al peso que dividirMontoEnCuotas
+ * (los primeros del orden reciben el centavo extra).
+ */
+function parteCompartidaConsumo(consumo: ClaseConsumo, alumnoId: number): number {
+  const ids = [...(consumo.clase_alumnos_ids ?? [])].sort((a, b) => a - b);
+  const idx = ids.indexOf(alumnoId);
+  if (idx === -1 || ids.length === 0) return 0;
+  return dividirMontoEnCuotas(Number(consumo.subtotal), ids.length)[idx] ?? 0;
 }
 
 // ─────────────────────────────────────────────────────────────────────
@@ -396,9 +410,15 @@ function DetalleClaseBody({
   // Cálculos Financieros
   // ─────────────────────────────────────────────────────────────────
 
-  // Consumos divididos entre todos (grupales: sin clase_alumno_id)
+  // Consumos divididos entre todos (grupales: sin clase_alumno_id ni
+  // división personalizada — 0206)
   const consumosGrupales = useMemo(
-    () => consumos.filter((c) => !c.clase_alumno_id),
+    () =>
+      consumos.filter(
+        (c) =>
+          !c.clase_alumno_id &&
+          !(c.clase_alumnos_ids && c.clase_alumnos_ids.length > 0),
+      ),
     [consumos],
   );
   const totalConsumosGrupales = useMemo(
@@ -421,8 +441,15 @@ function DetalleClaseBody({
       const consumosPropios = consumos.filter((c) => c.clase_alumno_id === a.id);
       const totalConsumosPropios = consumosPropios.reduce((sum, c) => sum + c.subtotal, 0);
 
-      // Consumo total asignado = propio + cuota del grupal
-      const totalConsumoAsignado = totalConsumosPropios + parteConsumoGrupalPorAlumno;
+      // 0206: consumos divididos entre un subconjunto que incluye a este alumno
+      const totalConsumoCompartido = consumos.reduce(
+        (sum, c) => sum + parteCompartidaConsumo(c, a.id),
+        0,
+      );
+
+      // Consumo total asignado = propio + compartido + cuota del grupal
+      const totalConsumoAsignado =
+        totalConsumosPropios + totalConsumoCompartido + parteConsumoGrupalPorAlumno;
       const totalAPagar = montoClase + totalConsumoAsignado;
 
       // Pagos registrados a nombre de este alumno
@@ -710,6 +737,7 @@ function DetalleClaseBody({
     productoId: number,
     _tipoReparto: TipoRepartoConsumo,
     personaId?: number | null,
+    personasIds?: number[],
   ) {
     setCobroError(null);
     try {
@@ -719,6 +747,9 @@ function DetalleClaseBody({
         producto_id: productoId,
         cantidad: 1,
         clase_alumno_id: personaId ?? null,
+        // 0206: división entre un subconjunto de alumnos (2+)
+        clase_alumnos_ids:
+          personasIds && personasIds.length > 1 ? personasIds : null,
       });
     } catch (err) {
       setCobroError(err instanceof Error ? err.message : 'No pudimos cargar el consumo.');
@@ -1627,6 +1658,7 @@ function DetalleClaseBody({
                   onAdd={handleAgregarConsumo}
                   disabled={cargarConsumo.isPending}
                   personas={personasDestinoConsumo}
+                  allowMultipleSelection
                 />
               </div>
             )}
@@ -1650,6 +1682,13 @@ function DetalleClaseBody({
                       const alumnoAsignado = c.clase_alumno_id
                         ? cuentasAlumnos.find((a) => a.alumno.id === c.clase_alumno_id)
                         : null;
+                      const idsDivididos = c.clase_alumnos_ids ?? [];
+                      const nombresDivididos = idsDivididos
+                        .map((id) => {
+                          const al = alumnos.find((x) => x.id === id);
+                          return al ? getAlumnoNombre(al) : null;
+                        })
+                        .filter((n): n is string => n !== null);
 
                       return (
                         <li key={c.id} className="flex items-center justify-between p-3">
@@ -1664,6 +1703,11 @@ function DetalleClaseBody({
                                   <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
                                     <User className="h-2.5 w-2.5" />
                                     Para: {alumnoAsignado.nombre}
+                                  </span>
+                                ) : idsDivididos.length > 0 ? (
+                                  <span className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400">
+                                    <Users className="h-2.5 w-2.5" />
+                                    Dividido entre {nombresDivididos.length > 0 ? nombresDivididos.join(', ') : idsDivididos.length}
                                   </span>
                                 ) : (
                                   <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">

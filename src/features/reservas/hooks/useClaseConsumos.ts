@@ -47,6 +47,8 @@ export interface CargarConsumoClaseInput {
   producto_id: number;
   cantidad: number;
   clase_alumno_id?: number | null;
+  /** 0206: alumnos entre quienes se divide (2+). Excluye clase_alumno_id. */
+  clase_alumnos_ids?: number[] | null;
 }
 
 export function useCargarConsumoClase(): UseMutationResult<
@@ -64,6 +66,7 @@ export function useCargarConsumoClase(): UseMutationResult<
         p_producto_id: input.producto_id,
         p_cantidad: input.cantidad,
         p_clase_alumno_id: input.clase_alumno_id ?? null,
+        p_clase_alumnos_ids: input.clase_alumnos_ids ?? null,
       });
 
       if (error) throw new Error(mapPostgrestError(error));

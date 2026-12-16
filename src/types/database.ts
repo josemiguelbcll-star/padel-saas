@@ -982,6 +982,9 @@ export interface ClaseConsumo {
   clase_id: number;
   fecha: string;
   clase_alumno_id: number | null;
+  /** 0206: IDs de clase_ocurrencia_alumnos entre quienes se divide el
+   *  consumo en partes iguales. Vacío = individual o grupal. */
+  clase_alumnos_ids?: number[];
   producto_id: number;
   producto_nombre: string;
   precio_unitario: number;

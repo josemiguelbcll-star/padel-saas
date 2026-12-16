@@ -14,6 +14,7 @@ import { CUENTAS_QUERY_KEY } from '@/features/configuracion/hooks/useCuentas';
 export interface ActualizarGastoInput {
   gasto_id: number;
   categoria_id: number;
+  unidad_id?: number | null;
   monto: number;
   fecha_gasto: string;
   fecha_pago?: string | null;
@@ -36,6 +37,7 @@ export function useActualizarGasto(): UseMutationResult<
       const { data, error } = await supabase.rpc('fn_actualizar_gasto', {
         p_gasto_id: input.gasto_id,
         p_categoria_id: input.categoria_id,
+        p_unidad_id: input.unidad_id ?? null,
         p_monto: input.monto,
         p_fecha_gasto: input.fecha_gasto,
         p_fecha_pago: input.fecha_pago ?? null,
