@@ -320,12 +320,12 @@ export function CorregirOCDialog({
                     aria-hidden="true"
                   />
                   <p>
-                    <strong>Ojo:</strong> si la OC tiene cuotas ya pagadas, la
-                    corrección no se puede aplicar — primero anulá los pagos
-                    desde Cuentas por Pagar. Las cuotas pendientes se
-                    redistribuyen solas con el nuevo total (el anticipo
-                    conserva su monto). La correación queda registrada en el
-                    historial de la OC.
+                    <strong>Ojo:</strong> las cuotas ya pagadas y el anticipo
+                    conservan su monto (la plata ya se movió). Solo se
+                    redistribuyen las cuotas pendientes con el nuevo total.
+                    Si lo pagado + anticipo ya cubre el nuevo total, la
+                    corrección no se puede aplicar. Todo queda registrado en
+                    el historial de la OC.
                   </p>
                 </div>
               </div>
