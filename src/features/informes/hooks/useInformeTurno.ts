@@ -140,6 +140,7 @@ export function useInformeTurno(
         gasRes,
         gcRes,
         transRes,
+        ccRes,
       ] = await Promise.all([
         supabase
           .from('reserva_pagos')
@@ -180,6 +181,13 @@ export function useInformeTurno(
           .from('transferencias')
           .select('monto, cuenta_origen_id, cuenta_destino_id')
           .eq('turno_caja_id', turnoCajaId),
+        // 0210: pagos de cuenta corriente de jugadores que entraron al cajón.
+        supabase
+          .from('cuenta_corriente_movimientos')
+          .select('monto, cuenta_id')
+          .eq('turno_caja_id', turnoCajaId)
+          .eq('tipo', 'pago')
+          .eq('activo', true),
       ]);
       for (const r of [
         efPagosRes,
@@ -191,6 +199,7 @@ export function useInformeTurno(
         gasRes,
         gcRes,
         transRes,
+        ccRes,
       ]) {
         if (r.error) throw new Error(mapPostgrestError(r.error));
       }
@@ -260,6 +269,12 @@ export function useInformeTurno(
         ).filter((p) => enCaja(p.cuenta_id)),
         cobrosClaseEfectivo: (
           (efClasesRes.data ?? []) as Array<{
+            monto: number;
+            cuenta_id: number | null;
+          }>
+        ).filter((c) => enCaja(c.cuenta_id)),
+        cobrosCuentaCorrienteEfectivo: (
+          (ccRes.data ?? []) as Array<{
             monto: number;
             cuenta_id: number | null;
           }>

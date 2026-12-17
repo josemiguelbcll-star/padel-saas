@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { MEDIO_PAGO_LABEL } from '@/features/finanzas/finanzasSchemas';
+import { estadoPagoGasto } from '@/features/finanzas/utils/estadoPagoGasto';
 import type {
   CompraItem,
   CondicionFiscalClub,
@@ -110,6 +111,27 @@ function DetalleContenido({
   data: NonNullable<ReturnType<typeof useCompra>['data']>;
 }) {
   const { compra, items, proveedor_nombre, proveedor_cuit, gasto } = data;
+
+  // Estado de pago real: vive en las cuotas del gasto (el gasto madre de
+  // una compra a plazo nace con fecha_pago NULL aunque esté paga).
+  const pago = gasto
+    ? estadoPagoGasto(
+        gasto.gasto_cuotas,
+        gasto.fecha_pago,
+        gasto.medio_pago,
+      )
+    : null;
+  const fechaPagoLabel = gasto?.fecha_pago
+    ? fmtDateISO(gasto.fecha_pago)
+    : pago && pago.pagadas > 0
+      ? 'Ver cuotas en CxP'
+      : '—';
+  const medioLabel =
+    pago?.medio === 'varios'
+      ? 'Varios'
+      : pago?.medio
+        ? MEDIO_PAGO_LABEL[pago.medio]
+        : '—';
 
   return (
     <div className="space-y-4">
@@ -225,9 +247,15 @@ function DetalleContenido({
             <Field
               label="Estado"
               value={
-                gasto.fecha_pago !== null ? (
+                !pago ? (
+                  '—'
+                ) : pago.estado === 'pagada' ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                     Pagada
+                  </span>
+                ) : pago.estado === 'parcial' ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                    Parcial · {pago.pagadas}/{pago.total}
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
@@ -236,14 +264,8 @@ function DetalleContenido({
                 )
               }
             />
-            <Field
-              label="Fecha de pago"
-              value={gasto.fecha_pago ? fmtDateISO(gasto.fecha_pago) : '—'}
-            />
-            <Field
-              label="Medio"
-              value={gasto.medio_pago ? MEDIO_PAGO_LABEL[gasto.medio_pago] : '—'}
-            />
+            <Field label="Fecha de pago" value={fechaPagoLabel} />
+            <Field label="Medio" value={medioLabel} />
             <Field label="Gasto" value={`#${gasto.id}`} />
           </div>
         </Section>

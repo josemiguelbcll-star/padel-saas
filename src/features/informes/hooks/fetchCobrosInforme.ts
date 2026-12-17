@@ -181,15 +181,37 @@ export async function fetchCobrosInforme(
     if (filtrarUsuario) mcQuery = mcQuery.eq('usuario_id', usuarioId);
   }
 
-  const [pagosRes, clasesRes, vpRes, otrosRes, mcRes] = await Promise.all([
-    pagosQuery,
-    clasesQuery,
-    vpQuery,
-    otrosQuery,
-    mcQuery,
-  ]);
+  // 0210: pagos de cuenta corriente de jugadores — plata que ENTRA cuando
+  // el jugador cancela su deuda (el cargo original no movió plata y ya
+  // quedó fuera de `cobros` más abajo).
+  let ccQuery = supabase
+    .from('cuenta_corriente_movimientos')
+    .select(
+      `id, jugador_id, monto, medio_pago, cuenta_id, fecha_hora, observaciones,
+       jugadores (nombre)`,
+    )
+    .eq('tipo', 'pago')
+    .eq('activo', true);
+  if (atribucion) {
+    ccQuery = ccQuery.or(orAtribucion('fecha_hora'));
+  } else {
+    ccQuery = ccQuery
+      .gte('fecha_hora', desdeISO)
+      .lte('fecha_hora', hastaISO);
+    if (filtrarUsuario) ccQuery = ccQuery.eq('usuario_id', usuarioId);
+  }
 
-  for (const r of [pagosRes, clasesRes, vpRes, otrosRes, mcRes]) {
+  const [pagosRes, clasesRes, vpRes, otrosRes, mcRes, ccRes] =
+    await Promise.all([
+      pagosQuery,
+      clasesQuery,
+      vpQuery,
+      otrosQuery,
+      mcQuery,
+      ccQuery,
+    ]);
+
+  for (const r of [pagosRes, clasesRes, vpRes, otrosRes, mcRes, ccRes]) {
     if (r.error) throw new Error(mapPostgrestError(r.error));
   }
 
@@ -240,6 +262,10 @@ export async function fetchCobrosInforme(
     ]
       .filter(Boolean)
       .join(' ');
+    // 0210: un pago "a cuenta corriente" no es plata que entró — la deuda
+    // se cobró después vía cuenta_corriente_movimientos (ver ccQuery). Se
+    // mantiene en pagosReserva (devengado por unidad) pero no en cobros.
+    if (p.medio_pago === 'cuenta_corriente') continue;
     cobros.push({
       clave: `reserva-${p.id}`,
       origen: 'reserva',
@@ -459,6 +485,32 @@ export async function fetchCobrosInforme(
       cuenta_nombre: null,
       monto: Number(i.monto),
       fecha_operacion: (i.fecha_cobro ?? i.fecha ?? '').slice(0, 10) || null,
+    });
+  }
+
+  // ── cuenta_corriente_movimientos tipo='pago' (0210) ─────────────
+  // Cobro de la deuda mensual del jugador: sí es plata que entró.
+  type CcPagoEmbed = {
+    id: number;
+    jugador_id: number;
+    monto: number;
+    medio_pago: string | null;
+    cuenta_id: number | null;
+    fecha_hora: string;
+    observaciones: string | null;
+    jugadores: { nombre: string | null } | null;
+  };
+  for (const m of (ccRes.data ?? []) as unknown as CcPagoEmbed[]) {
+    cobros.push({
+      clave: `cc-${m.id}`,
+      origen: 'cuenta_corriente',
+      fecha_hora: m.fecha_hora,
+      descripcion: `Cobro cta. cte. · ${m.jugadores?.nombre ?? `Jugador #${m.jugador_id}`}`,
+      medio_pago: normalizarMedio(m.medio_pago),
+      cuenta_id: m.cuenta_id,
+      cuenta_nombre: null,
+      monto: Number(m.monto),
+      fecha_operacion: null,
     });
   }
 

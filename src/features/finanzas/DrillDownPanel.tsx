@@ -133,6 +133,8 @@ function tituloDe(key: DrillKey | null): string {
       return 'Ingresos de Torneos y Eventos';
     case 'ingreso_auspicios':
       return 'Ingresos de Auspicios';
+    case 'ingreso_cc':
+      return 'Cobros de Cuenta Corriente';
     case 'ingresos_financieros':
       return 'Ingresos Financieros';
     case 'costos_directos':
@@ -170,6 +172,7 @@ function DrillContenido({
     case 'ingreso_shop':
     case 'ingreso_torneos':
     case 'ingreso_auspicios':
+    case 'ingreso_cc':
     case 'ingresos_financieros': {
       const tipo =
         drillKey === 'ingresos_financieros'
@@ -276,6 +279,7 @@ const TIPO_A_MOV: Record<string, string[]> = {
   torneos: ['otro_ingreso'],
   auspicios: ['otro_ingreso'],
   financiero: ['otro_ingreso'],
+  cc: [],
 };
 
 function DetalleIngresoUnidad({

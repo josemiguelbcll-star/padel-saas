@@ -25,7 +25,11 @@ function reservaJugadoresQueryKey(reservaId: number) {
  * ambos son null y la UI deriva "Jugador N" / "Invitado N" por orden.
  */
 export interface ReservaJugadorConNombre extends ReservaJugador {
-  jugador: { nombre: string } | null;
+  jugador: {
+    nombre: string;
+    /** 0210: flag de cuenta corriente de la ficha. */
+    cuenta_corriente_activa: boolean | null;
+  } | null;
 }
 
 /**
@@ -47,7 +51,7 @@ export function useReservaJugadores(
       if (reservaId === null) return [];
       const { data, error } = await supabase
         .from('reserva_jugadores')
-        .select('*, jugador:jugador_id(nombre)')
+        .select('*, jugador:jugador_id(nombre, cuenta_corriente_activa)')
         .eq('reserva_id', reservaId)
         .order('es_titular', { ascending: false })
         .order('id', { ascending: true });

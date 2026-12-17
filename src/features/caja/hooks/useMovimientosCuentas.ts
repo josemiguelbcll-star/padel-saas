@@ -16,7 +16,8 @@ export type OrigenMovimientoCuenta =
   | 'caja_manual'
   | 'transferencia_origen'
   | 'transferencia_destino'
-  | 'retiro';
+  | 'retiro'
+  | 'cuenta_corriente';
 
 export interface MovimientoCuentaItem {
   id: string;

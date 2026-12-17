@@ -141,6 +141,7 @@ const ORIGEN_LABELS: Record<OrigenMovimientoCuenta, { label: string; badgeClass:
   transferencia_origen: { label: 'Transferencia Salida', badgeClass: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20' },
   transferencia_destino: { label: 'Transferencia Entrada', badgeClass: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20' },
   retiro: { label: 'Retiro', badgeClass: 'bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400 border-fuchsia-500/20' },
+  cuenta_corriente: { label: 'Cta. Cte.', badgeClass: 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20' },
 };
 
 export function MovimientosCuentasPage() {
@@ -337,7 +338,8 @@ export function MovimientosCuentasPage() {
     (movimientoDetalle.origen === 'reserva_pago' ||
       movimientoDetalle.origen === 'clase_cobro' ||
       movimientoDetalle.origen === 'mesa_cobro' ||
-      movimientoDetalle.origen === 'venta');
+      movimientoDetalle.origen === 'venta' ||
+      movimientoDetalle.origen === 'cuenta_corriente');
   const anulableRefId =
     movimientoDetalle !== null && esAnulable
       ? Number(movimientoDetalle.id.split('_').pop())
@@ -358,12 +360,19 @@ export function MovimientosCuentasPage() {
     setAnularPending(true);
     setAnularError(null);
     try {
-      const { error } = await supabase.rpc('fn_anular_cobro', {
-        p_origen:
-          movimientoDetalle.origen === 'venta' ? 'venta_pago' : movimientoDetalle.origen,
-        p_id: anulableRefId,
-        p_motivo: anularMotivo.trim() === '' ? null : anularMotivo.trim(),
-      });
+      const motivo = anularMotivo.trim() === '' ? null : anularMotivo.trim();
+      const { error } =
+        movimientoDetalle.origen === 'cuenta_corriente'
+          ? await supabase.rpc('fn_anular_movimiento_cc', {
+              p_movimiento_id: anulableRefId,
+              p_motivo: motivo,
+            })
+          : await supabase.rpc('fn_anular_cobro', {
+              p_origen:
+                movimientoDetalle.origen === 'venta' ? 'venta_pago' : movimientoDetalle.origen,
+              p_id: anulableRefId,
+              p_motivo: motivo,
+            });
       if (error) throw new Error(mapPostgrestError(error));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: MOVIMIENTOS_CUENTAS_QUERY_KEY }),

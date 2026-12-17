@@ -97,6 +97,7 @@ export const jugadorSchema = z.object({
     .union([z.enum(POSICIONES), z.literal('')])
     .transform((v): PosicionJugador | null => (v === '' ? null : v)),
   activo: z.boolean(),
+  cuenta_corriente_activa: z.boolean(),
   limite_credito: z.coerce
     .number()
     .min(0, 'El límite de crédito debe ser mayor o igual a 0.')
@@ -113,6 +114,7 @@ export interface JugadorFormState {
   categoria: CategoriaJugador | '';
   posicion: PosicionJugador | '';
   activo: boolean;
+  cuenta_corriente_activa: boolean;
   limite_credito: number;
 }
 
