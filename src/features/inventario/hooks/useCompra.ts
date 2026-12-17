@@ -16,6 +16,11 @@ export interface CompraDetalle {
     id: number;
     fecha_pago: string | null;
     medio_pago: MedioPago | null;
+    /** Cuotas del gasto — el estado de pago real vive acá (0210 fix UI). */
+    gasto_cuotas: Array<{
+      fecha_pago: string | null;
+      medio_pago: MedioPago | null;
+    }>;
   } | null;
 }
 
@@ -46,7 +51,7 @@ export function useCompra(
             `
             *,
             proveedores:proveedor_id (nombre, cuit),
-            gastos:gasto_id (id, fecha_pago, medio_pago)
+            gastos:gasto_id (id, fecha_pago, medio_pago, gasto_cuotas (fecha_pago, medio_pago))
             `,
           )
           .eq('id', id)
@@ -67,6 +72,10 @@ export function useCompra(
           id: number;
           fecha_pago: string | null;
           medio_pago: MedioPago | null;
+          gasto_cuotas: Array<{
+            fecha_pago: string | null;
+            medio_pago: MedioPago | null;
+          }> | null;
         } | null;
       };
 
@@ -83,6 +92,7 @@ export function useCompra(
               id: gastoEmbed.id,
               fecha_pago: gastoEmbed.fecha_pago,
               medio_pago: gastoEmbed.medio_pago,
+              gasto_cuotas: gastoEmbed.gasto_cuotas ?? [],
             }
           : null,
       };

@@ -33,6 +33,7 @@ export type DrillKey =
   | 'ingreso_shop'
   | 'ingreso_torneos'
   | 'ingreso_auspicios'
+  | 'ingreso_cc'
   | 'ingresos_financieros';
 
 interface EERRTableProps {
@@ -71,6 +72,7 @@ export function EERRTable({ actual, anterior, onDrill }: EERRTableProps) {
   const ingShop = ingresoPorTipo('shop', actual);
   const ingTorneos = ingresoPorTipo('torneos', actual);
   const ingAuspicios = ingresoPorTipo('auspicios', actual);
+  const ingCC = ingresoPorTipo('cc', actual);
 
   const ingCanchasAnt = ingresoPorTipo('canchas', anterior);
   const ingClasesAnt = ingresoPorTipo('clases', anterior);
@@ -78,6 +80,7 @@ export function EERRTable({ actual, anterior, onDrill }: EERRTableProps) {
   const ingShopAnt = ingresoPorTipo('shop', anterior);
   const ingTorneosAnt = ingresoPorTipo('torneos', anterior);
   const ingAuspiciosAnt = ingresoPorTipo('auspicios', anterior);
+  const ingCCAnt = ingresoPorTipo('cc', anterior);
 
   return (
     <article className="rounded-lg border border-border bg-card">
@@ -164,6 +167,15 @@ export function EERRTable({ actual, anterior, onDrill }: EERRTableProps) {
               anterior={anterior ? ingAuspiciosAnt : null}
               signoBueno="positivo"
               onDrill={() => onDrill('ingreso_auspicios')}
+              nivel="detalle"
+              ocultarSiCero
+            />
+            <FilaConcepto
+              label="Cuenta corriente"
+              actual={ingCC}
+              anterior={anterior ? ingCCAnt : null}
+              signoBueno="positivo"
+              onDrill={() => onDrill('ingreso_cc')}
               nivel="detalle"
               ocultarSiCero
             />

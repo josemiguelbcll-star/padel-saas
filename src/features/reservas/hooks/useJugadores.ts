@@ -205,30 +205,8 @@ export function useDeleteJugador(): UseMutationResult<void, Error, number> {
   });
 }
 
-export function usePagarCuentaCorriente(): UseMutationResult<
-  any,
-  Error,
-  { jugadorId: number; monto: number; medioPago: string; observaciones: string }
-> {
-  const queryClient = useQueryClient();
-
-  return useMutation<
-    any,
-    Error,
-    { jugadorId: number; monto: number; medioPago: string; observaciones: string }
-  >({
-    mutationFn: async ({ jugadorId, monto, medioPago, observaciones }) => {
-      const { data, error } = await supabase.rpc('fn_pagar_cuenta_corriente', {
-        p_jugador_id: jugadorId,
-        p_monto: monto,
-        p_medio_pago: medioPago,
-        p_observaciones: observaciones.trim() === '' ? null : observaciones.trim(),
-      });
-      if (error) throw new Error(mapPostgrestError(error));
-      return data;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: [JUGADORES_QUERY_KEY_BASE] });
-    },
-  });
-}
+// NOTA (0210): existía `usePagarCuentaCorriente` acá llamando a la RPC
+// huérfana `fn_pagar_cuenta_corriente` (sin tabla de CC detrás y sin
+// callers). La cuenta corriente de turnos vive ahora en
+// `features/jugadores/hooks/useCuentaCorriente.ts` y la RPC vieja se
+// dropea en la migración 0210.

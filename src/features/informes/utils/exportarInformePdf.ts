@@ -54,6 +54,7 @@ const ORIGEN_LABEL: Record<CobroTurno['origen'], string> = {
   venta: 'Venta',
   mesa: 'Mesa',
   otro_ingreso: 'Otro ingreso',
+  cuenta_corriente: 'Cta. Cte.',
 };
 
 export interface InformePdfData {

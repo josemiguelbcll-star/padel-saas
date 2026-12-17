@@ -644,6 +644,7 @@ export function useInformeDia(
           gasRes,
           gcRes,
           transRes,
+          ccRes,
         ] = await Promise.all([
           supabase
             .from('reserva_pagos')
@@ -681,6 +682,13 @@ export function useInformeDia(
               'turno_caja_id, monto, cuenta_origen_id, cuenta_destino_id',
             )
             .in('turno_caja_id', turnoIds),
+          // 0210: pagos de cuenta corriente de jugadores al cajón.
+          supabase
+            .from('cuenta_corriente_movimientos')
+            .select('turno_caja_id, monto, cuenta_id')
+            .in('turno_caja_id', turnoIds)
+            .eq('tipo', 'pago')
+            .eq('activo', true),
         ]);
         for (const r of [
           efPagosRes,
@@ -691,6 +699,7 @@ export function useInformeDia(
           gasRes,
           gcRes,
           transRes,
+          ccRes,
         ]) {
           if (r.error) throw new Error(mapPostgrestError(r.error));
         }
@@ -766,6 +775,13 @@ export function useInformeDia(
           }>).filter((c) => enCaja(c.cuenta_id)),
         );
         const ventasBy = groupBy(ventaEfectivoRows);
+        const ccBy = groupBy(
+          ((ccRes.data ?? []) as Array<{
+            turno_caja_id: number;
+            monto: number;
+            cuenta_id: number | null;
+          }>).filter((c) => enCaja(c.cuenta_id)),
+        );
         const movsBy = groupBy(
           (movsRes.data ?? []) as Array<{
             turno_caja_id: number;
@@ -828,6 +844,9 @@ export function useInformeDia(
               ventaPagosEfectivo: (ventasBy.get(t.id) ?? []).map((v) => ({
                 monto: Number(v.monto),
               })),
+              cobrosCuentaCorrienteEfectivo: (ccBy.get(t.id) ?? []).map(
+                (c) => ({ monto: Number(c.monto) }),
+              ),
               manuales: movsBy.get(t.id) ?? [],
               otrosIngresos: otrosBy.get(t.id) ?? 0,
               gastos: gastosBy.get(t.id) ?? 0,

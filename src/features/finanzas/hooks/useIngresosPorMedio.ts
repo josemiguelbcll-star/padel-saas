@@ -101,7 +101,7 @@ export function useIngresosPorMedio(
         hastaISO = `${hasta}T23:59:59`;
       }
 
-      const [pagosRes, clasesRes, otrosIngRes] = await Promise.all([
+      const [pagosRes, clasesRes, otrosIngRes, ccRes] = await Promise.all([
         filtrarClub(
           supabase
             .from('reserva_pagos')
@@ -125,9 +125,19 @@ export function useIngresosPorMedio(
             .gte('fecha', desdeDate)
             .lte('fecha', hastaDate),
         ),
+        // 0210: cobros de deuda de cuenta corriente de jugadores.
+        filtrarClub(
+          supabase
+            .from('cuenta_corriente_movimientos')
+            .select('monto, medio_pago')
+            .eq('tipo', 'pago')
+            .eq('activo', true)
+            .gte('fecha_hora', desdeISO)
+            .lte('fecha_hora', hastaISO),
+        ),
       ]);
 
-      for (const r of [pagosRes, clasesRes, otrosIngRes]) {
+      for (const r of [pagosRes, clasesRes, otrosIngRes, ccRes]) {
         if (r.error) throw new Error(mapPostgrestError(r.error));
       }
 
@@ -199,9 +209,15 @@ export function useIngresosPorMedio(
       };
 
       for (const p of pagosRes.data ?? []) {
+        // 0210: 'cuenta_corriente' no es plata que entró (la deuda se
+        // cobró después — esos pagos vienen de cuenta_corriente_movimientos).
+        if (String(p.medio_pago) === 'cuenta_corriente') continue;
         const monto =
           (String(p.tipo) === 'reembolso' ? -1 : 1) * Number(p.monto);
         sumar(String(p.medio_pago), monto);
+      }
+      for (const m of ccRes.data ?? []) {
+        sumar(String(m.medio_pago), Number(m.monto));
       }
       for (const c of clasesRes.data ?? []) {
         sumar(String(c.medio_pago), Number(c.monto));

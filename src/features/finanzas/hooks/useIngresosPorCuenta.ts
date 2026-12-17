@@ -150,6 +150,7 @@ export function useIngresosPorCuenta(
         otrosIngRes,
         mesaRes,
         cuentasRes,
+        ccRes,
       ] = await Promise.all([
         filtrarClub(
           supabase
@@ -197,6 +198,16 @@ export function useIngresosPorCuenta(
             .lte('fecha_hora', hastaISO),
         ),
         filtrarClub(supabase.from('cuentas').select('id, nombre, tipo')),
+        // 0210: cobros de deuda de cuenta corriente de jugadores.
+        filtrarClub(
+          supabase
+            .from('cuenta_corriente_movimientos')
+            .select('monto, medio_pago, cuenta_id')
+            .eq('tipo', 'pago')
+            .eq('activo', true)
+            .gte('fecha_hora', desdeISO)
+            .lte('fecha_hora', hastaISO),
+        ),
       ]);
 
       for (const r of [
@@ -207,6 +218,7 @@ export function useIngresosPorCuenta(
         otrosIngRes,
         mesaRes,
         cuentasRes,
+        ccRes,
       ]) {
         if (r.error) throw new Error(mapPostgrestError(r.error));
       }
@@ -227,6 +239,9 @@ export function useIngresosPorCuenta(
         tipo: string | null;
         cuenta_id: number | null;
       }>) {
+        // 0210: 'cuenta_corriente' no impacta ninguna cuenta (la deuda se
+        // cobró después — esos pagos vienen de cuenta_corriente_movimientos).
+        if (p.medio_pago === 'cuenta_corriente') continue;
         filas.push({
           monto: (String(p.tipo) === 'reembolso' ? -1 : 1) * Number(p.monto),
           medio_pago: p.medio_pago,
@@ -247,6 +262,9 @@ export function useIngresosPorCuenta(
       }
       for (const mc of (mesaRes.data ?? []) as FilaCobro[]) {
         filas.push({ monto: Number(mc.monto), medio_pago: mc.medio_pago, cuenta_id: mc.cuenta_id });
+      }
+      for (const m of (ccRes.data ?? []) as FilaCobro[]) {
+        filas.push({ monto: Number(m.monto), medio_pago: m.medio_pago, cuenta_id: m.cuenta_id });
       }
 
       const acumulado = new Map<

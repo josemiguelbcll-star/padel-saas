@@ -667,6 +667,55 @@ export interface Jugador {
   posicion: PosicionJugador | null;
   fecha_alta: string;
   activo: boolean;
+  /**
+   * Migración 0210. Si TRUE, los turnos de este jugador pueden cobrarse
+   * "a cuenta corriente": su deuda pasa al ledger
+   * `cuenta_corriente_movimientos` y se cobra después (mensual).
+   */
+  cuenta_corriente_activa: boolean;
+  /**
+   * Límite de crédito del jugador (columna agregada fuera de migraciones;
+   * el form la envía pero puede no existir en DBs viejas → opcional).
+   */
+  limite_credito?: number | null;
+}
+
+/**
+ * Fila del ledger `cuenta_corriente_movimientos` (migración 0210).
+ * tipo='cargo' → deuda que se suma (turno pasado a CC);
+ * tipo='pago'  → cobro real contra una cuenta del club.
+ * Saldo = SUM(cargos) - SUM(pagos), sólo activo=TRUE.
+ */
+export interface CuentaCorrienteMovimiento {
+  id: number;
+  club_id: number;
+  jugador_id: number;
+  tipo: 'cargo' | 'pago';
+  monto: number;
+  concepto: string | null;
+  reserva_id: number | null;
+  reserva_jugador_id: number | null;
+  reserva_pago_id: number | null;
+  medio_pago: string | null;
+  cuenta_id: number | null;
+  turno_caja_id: number | null;
+  usuario_id: string | null;
+  observaciones: string | null;
+  activo: boolean;
+  anulado_motivo: string | null;
+  anulado_por: string | null;
+  anulado_en: string | null;
+  fecha_hora: string;
+}
+
+/**
+ * Fila de la vista `v_cuenta_corriente_saldos` (0210): saldo neto por
+ * jugador (sólo jugadores con movimientos activos).
+ */
+export interface CuentaCorrienteSaldo {
+  club_id: number;
+  jugador_id: number;
+  saldo: number;
 }
 
 export interface Reserva {

@@ -1323,6 +1323,7 @@ function JugadorCard({
           saldo={saldo}
           globalRestante={globalRestante}
           nombreLibreActual={persona.nombre_libre}
+          cuentaCorriente={persona.jugador?.cuenta_corriente_activa === true}
           onCancelar={onCancelarCobrar}
           onConfirmar={onConfirmarCobro}
           disabled={disabled}
@@ -1836,6 +1837,7 @@ function CobrarPersonaInline({
   saldo,
   globalRestante,
   nombreLibreActual,
+  cuentaCorriente,
   onCancelar,
   onConfirmar,
   disabled,
@@ -1844,6 +1846,8 @@ function CobrarPersonaInline({
   saldo: SaldoPersona;
   globalRestante: number;
   nombreLibreActual?: string | null;
+  /** 0210: la ficha del jugador tiene cuenta corriente activa. */
+  cuentaCorriente?: boolean;
   onCancelar: () => void;
   onConfirmar: (
     saldo: SaldoPersona,
@@ -1893,6 +1897,9 @@ function CobrarPersonaInline({
   }, [cuentasActivas, selectedCuentaId]);
 
   useEffect(() => {
+    // 0210: no auto-seleccionar cuenta cuando el medio es 'cuenta_corriente'
+    // (no mueve plata — el usuario lo eligió a propósito con cuenta null).
+    if (medio === 'cuenta_corriente') return;
     if (selectedCuentaId === null && cuentasActivas.length > 0) {
       const def = cuentasActivas.find((c) => c.tipo === 'efectivo' || c.es_caja_fisica) ?? cuentasActivas[0];
       if (def) {
@@ -1900,7 +1907,7 @@ function CobrarPersonaInline({
         setMedio(mapCuentaToMedioPago(def.tipo));
       }
     }
-  }, [cuentasActivas, selectedCuentaId]);
+  }, [cuentasActivas, selectedCuentaId, medio]);
 
   const [obs, setObs] = useState('');
   const [darPorSaldado, setDarPorSaldado] = useState(false);
@@ -2035,7 +2042,20 @@ function CobrarPersonaInline({
           <Label className="text-xs font-semibold">Cuenta / Medio de cobro</Label>
           {cuentaElegida && (
             <span className="text-[10px] text-muted-foreground">
-              Destino: <strong className="text-foreground">{cuentaElegida.nombre}</strong>
+              Destino:{' '}
+              <strong className="text-foreground">
+                {medio === 'cuenta_corriente'
+                  ? `Cta. Cte. · ${nombre}`
+                  : cuentaElegida.nombre}
+              </strong>
+            </span>
+          )}
+          {!cuentaElegida && medio === 'cuenta_corriente' && (
+            <span className="text-[10px] text-muted-foreground">
+              Destino:{' '}
+              <strong className="text-foreground">
+                Cta. Cte. · {nombre}
+              </strong>
             </span>
           )}
         </div>
@@ -2099,6 +2119,30 @@ function CobrarPersonaInline({
                 Tarjeta
               </button>
             )}
+
+            {/* 0210: pasar la deuda a la cuenta corriente del jugador.
+                No mueve plata: el turno queda saldado y la deuda vive en
+                su CC hasta que se cobre. */}
+            {cuentaCorriente && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCuentaId(null);
+                  setMedio('cuenta_corriente');
+                }}
+                disabled={disabled}
+                aria-pressed={selectedCuentaId === null && medio === 'cuenta_corriente'}
+                title="Pasa la deuda a la cuenta corriente del jugador (se cobra después)"
+                className={cn(
+                  'rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors',
+                  selectedCuentaId === null && medio === 'cuenta_corriente'
+                    ? 'border-amber-500 bg-amber-500 text-white shadow-sm font-semibold'
+                    : 'border-amber-500/50 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-400',
+                )}
+              >
+                Cta. Cte.
+              </button>
+            )}
           </div>
         ) : (
           <div className="flex flex-wrap gap-1">
@@ -2122,14 +2166,39 @@ function CobrarPersonaInline({
                 {MEDIO_PAGO_LABEL[m]}
               </button>
             ))}
+            {cuentaCorriente && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCuentaId(null);
+                  setMedio('cuenta_corriente');
+                }}
+                disabled={disabled}
+                aria-pressed={medio === 'cuenta_corriente'}
+                title="Pasa la deuda a la cuenta corriente del jugador (se cobra después)"
+                className={cn(
+                  'rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
+                  medio === 'cuenta_corriente'
+                    ? 'border-amber-500 bg-amber-500 text-white'
+                    : 'border-amber-500/50 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-400',
+                )}
+              >
+                Cta. Cte.
+              </button>
+            )}
           </div>
         )}
       </div>
 
       {(medio === 'transferencia' || cuentaElegida?.tipo === 'banco') && (
         (() => {
-          const alias = (club as any)?.cbu_alias || ((club?.config as any)?.deposito ?? {}).transferencia_alias;
-          const banco = (club as any)?.nombre_banco;
+          const clubExt = club as unknown as {
+            cbu_alias?: string;
+            nombre_banco?: string;
+            config?: { deposito?: { transferencia_alias?: string } };
+          } | null;
+          const alias = clubExt?.cbu_alias || clubExt?.config?.deposito?.transferencia_alias;
+          const banco = clubExt?.nombre_banco;
           if (!alias && !banco) return null;
           return (
             <div className="rounded border border-primary/20 bg-primary/5 p-2 text-xs space-y-0.5">

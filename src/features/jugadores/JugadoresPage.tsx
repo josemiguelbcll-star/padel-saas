@@ -9,6 +9,7 @@ import {
   Trash2,
   Trophy,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,6 +30,8 @@ import {
 } from '@/features/reservas/hooks/useJugadores';
 import type { Jugador, JugadorConEstadisticas } from '@/types/database';
 import { JugadorFormDialog } from './JugadorFormDialog';
+import { CuentaCorrienteDialog } from './CuentaCorrienteDialog';
+import { useCuentasCorrientesSaldos } from './hooks/useCuentaCorriente';
 import {
   CATEGORIA_LABEL,
   POSICION_LABEL,
@@ -68,6 +71,17 @@ export function JugadoresPage() {
   const [editing, setEditing] = useState<Jugador | null>(null);
   const [toDelete, setToDelete] = useState<Jugador | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [ccJugador, setCcJugador] = useState<JugadorConEstadisticas | null>(null);
+
+  // 0210: saldos de cuenta corriente por jugador (para badge de deuda).
+  const ccSaldosQuery = useCuentasCorrientesSaldos();
+  const saldoCCPorJugador = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const s of ccSaldosQuery.data ?? []) {
+      map.set(s.jugador_id, Number(s.saldo));
+    }
+    return map;
+  }, [ccSaldosQuery.data]);
 
   const jugadores = useMemo(
     () => jugadoresQuery.data ?? [],
@@ -307,14 +321,25 @@ export function JugadoresPage() {
         jugadores={jugadoresFiltrados}
         busquedaActiva={busqueda.trim() !== ''}
         canEdit={canEdit}
+        saldoCCPorJugador={saldoCCPorJugador}
         onEdit={openEdit}
         onDelete={requestDelete}
+        onOpenCC={setCcJugador}
       />
 
       <JugadorFormDialog
         open={formOpen}
         onOpenChange={setFormOpen}
         initialValue={editing}
+      />
+
+      <CuentaCorrienteDialog
+        open={ccJugador !== null}
+        onOpenChange={(open) => {
+          if (!open) setCcJugador(null);
+        }}
+        jugador={ccJugador}
+        puedeGestionar={canEdit}
       />
 
       <Dialog
@@ -376,8 +401,11 @@ interface JugadoresTableProps {
   jugadores: JugadorConEstadisticas[];
   busquedaActiva: boolean;
   canEdit: boolean;
+  /** 0210: saldo de CC por jugador_id (sólo los que tienen movimientos). */
+  saldoCCPorJugador: Map<number, number>;
   onEdit: (j: JugadorConEstadisticas) => void;
   onDelete: (j: JugadorConEstadisticas) => void;
+  onOpenCC: (j: JugadorConEstadisticas) => void;
 }
 
 function JugadoresTable({
@@ -385,8 +413,10 @@ function JugadoresTable({
   jugadores,
   busquedaActiva,
   canEdit,
+  saldoCCPorJugador,
   onEdit,
   onDelete,
+  onOpenCC,
 }: JugadoresTableProps) {
   if (query.isLoading) {
     return (
@@ -488,6 +518,24 @@ function JugadoresTable({
                         <span className="text-[11px] text-muted-foreground block truncate">
                           {j.telefono ?? j.email ?? 'Sin teléfono'}
                         </span>
+                        {j.cuenta_corriente_activa && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenCC(j)}
+                            className={cn(
+                              'mt-0.5 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold transition-colors',
+                              (saldoCCPorJugador.get(j.id) ?? 0) > 0
+                                ? 'bg-amber-500/15 text-amber-700 hover:bg-amber-500/25 dark:text-amber-400'
+                                : 'bg-muted text-muted-foreground hover:bg-muted/80',
+                            )}
+                            title="Ver cuenta corriente"
+                          >
+                            <Wallet className="h-3 w-3" />
+                            Cta. Cte.
+                            {(saldoCCPorJugador.get(j.id) ?? 0) > 0 &&
+                              ` · ${fmtMoney(saldoCCPorJugador.get(j.id)!)}`}
+                          </button>
+                        )}
                       </div>
                     </div>
                   </td>
@@ -660,6 +708,29 @@ function JugadoresTable({
                   {j.categoria ? CATEGORIA_LABEL[j.categoria] : ''}
                 </span>
               </div>
+
+              {j.cuenta_corriente_activa && (
+                <button
+                  type="button"
+                  onClick={() => onOpenCC(j)}
+                  className={cn(
+                    'flex w-full items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition-colors',
+                    (saldoCCPorJugador.get(j.id) ?? 0) > 0
+                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-400'
+                      : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted/70',
+                  )}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Wallet className="h-3.5 w-3.5" />
+                    Cuenta corriente
+                  </span>
+                  <span className="tabular-nums font-semibold">
+                    {(saldoCCPorJugador.get(j.id) ?? 0) > 0
+                      ? `Debe ${fmtMoney(saldoCCPorJugador.get(j.id)!)}`
+                      : 'Sin deuda'}
+                  </span>
+                </button>
+              )}
 
               {/* Acciones */}
               <div className="flex items-center justify-end gap-2 border-t border-border/60 pt-2.5">

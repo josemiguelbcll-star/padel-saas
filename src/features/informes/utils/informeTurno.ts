@@ -64,7 +64,8 @@ export type OrigenCobro =
   | 'clase'
   | 'venta'
   | 'mesa'
-  | 'otro_ingreso';
+  | 'otro_ingreso'
+  | 'cuenta_corriente';
 
 export interface CobroTurno {
   /** Clave única `${origen}-${id}` para React keys y dedupe. */
@@ -213,6 +214,8 @@ export interface ArqueoCalculado {
   cobrosReservas: number;
   cobrosVentas: number;
   cobrosClases: number;
+  /** 0210: pagos de cuenta corriente de jugadores que entraron al cajón. */
+  cobrosCuentaCorriente: number;
   entradasCobros: number;
   otrosIngresos: number;
   gastos: number;
@@ -241,6 +244,8 @@ export function calcularArqueoTurno(input: {
   pagosEfectivo: ReadonlyArray<{ monto: number; tipo: string }>;
   cobrosClaseEfectivo: ReadonlyArray<{ monto: number }>;
   ventaPagosEfectivo: ReadonlyArray<{ monto: number }>;
+  /** 0210: pagos CC de jugadores con cuenta caja física (turno_caja_id). */
+  cobrosCuentaCorrienteEfectivo?: ReadonlyArray<{ monto: number }>;
   manuales: ReadonlyArray<{ tipo: TipoMovimientoCaja; monto: number }>;
   otrosIngresos?: number;
   gastos?: number;
@@ -261,7 +266,11 @@ export function calcularArqueoTurno(input: {
     (acc, v) => acc + Number(v.monto),
     0,
   );
-  const entradasCobros = cobrosReservas + cobrosVentas + cobrosClases;
+  const cobrosCuentaCorriente = (
+    input.cobrosCuentaCorrienteEfectivo ?? []
+  ).reduce((acc, c) => acc + Number(c.monto), 0);
+  const entradasCobros =
+    cobrosReservas + cobrosVentas + cobrosClases + cobrosCuentaCorriente;
 
   const otrosIngresos = Number(input.otrosIngresos) || 0;
   const gastos = Number(input.gastos) || 0;
@@ -290,6 +299,7 @@ export function calcularArqueoTurno(input: {
     cobrosReservas,
     cobrosVentas,
     cobrosClases,
+    cobrosCuentaCorriente,
     entradasCobros,
     otrosIngresos,
     gastos,

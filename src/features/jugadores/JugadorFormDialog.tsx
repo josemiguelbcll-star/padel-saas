@@ -70,6 +70,7 @@ const defaultState: JugadorFormState = {
   categoria: '',
   posicion: '',
   activo: true,
+  cuenta_corriente_activa: false,
   limite_credito: 0,
 };
 
@@ -83,7 +84,8 @@ function jugadorToFormState(j: Jugador): JugadorFormState {
     categoria: j.categoria ?? '',
     posicion: j.posicion ?? '',
     activo: j.activo,
-    limite_credito: (j as any).limite_credito ?? 0,
+    cuenta_corriente_activa: j.cuenta_corriente_activa ?? false,
+    limite_credito: j.limite_credito ?? 0,
   };
 }
 
@@ -135,6 +137,7 @@ function JugadorFormBody({ initialValue, onDone }: JugadorFormBodyProps) {
           field === 'categoria' ||
           field === 'posicion' ||
           field === 'activo' ||
+          field === 'cuenta_corriente_activa' ||
           field === 'limite_credito'
         ) {
           fieldErrors[field] = issue.message;
@@ -373,6 +376,28 @@ function JugadorFormBody({ initialValue, onDone }: JugadorFormBodyProps) {
           {errors.limite_credito && (
             <p className="text-xs text-destructive">{errors.limite_credito}</p>
           )}
+        </div>
+
+        {/* Cuenta corriente (0210) */}
+        <div className="flex items-center justify-between rounded-md border border-border p-3">
+          <div>
+            <Label htmlFor="jugador-cc" className="cursor-pointer">
+              Cuenta corriente
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              Sus turnos pueden cobrarse a cuenta corriente: la deuda se
+              acumula y se cobra después (ej. mensual). Sólo aplica a su
+              ficha — no a invitados ni anónimos.
+            </p>
+          </div>
+          <Switch
+            id="jugador-cc"
+            checked={state.cuenta_corriente_activa}
+            onCheckedChange={(v) =>
+              setState({ ...state, cuenta_corriente_activa: v })
+            }
+            disabled={isPending}
+          />
         </div>
 
         {/* Activo */}

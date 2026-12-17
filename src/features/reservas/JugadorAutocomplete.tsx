@@ -140,6 +140,8 @@ export function JugadorAutocomplete({
           categoria: null,
           posicion: null,
           activo: true,
+          // 0210: CC se activa a mano desde la ficha del jugador.
+          cuenta_corriente_activa: false,
         });
         onChange({
           kind: 'jugador',
