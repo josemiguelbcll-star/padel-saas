@@ -31,6 +31,7 @@ import {
   type CrearOCItemInput,
 } from './hooks/useCrearOC';
 import { useActualizarOC } from './hooks/useActualizarOC';
+import { productoOpcionLabel } from './ocItems';
 
 const currencyFmt = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -843,7 +844,7 @@ function ItemCard({
               <option value="">Elegí un producto…</option>
               {opcionesProducto.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.nombre}
+                  {productoOpcionLabel(p)}
                 </option>
               ))}
             </select>
