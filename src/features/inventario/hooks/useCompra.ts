@@ -20,6 +20,7 @@ export interface CompraDetalle {
     gasto_cuotas: Array<{
       fecha_pago: string | null;
       medio_pago: MedioPago | null;
+      es_anticipo: boolean;
     }>;
   } | null;
 }
@@ -51,7 +52,7 @@ export function useCompra(
             `
             *,
             proveedores:proveedor_id (nombre, cuit),
-            gastos:gasto_id (id, fecha_pago, medio_pago, gasto_cuotas (fecha_pago, medio_pago))
+            gastos:gasto_id (id, fecha_pago, medio_pago, gasto_cuotas (fecha_pago, medio_pago, es_anticipo))
             `,
           )
           .eq('id', id)
@@ -75,6 +76,7 @@ export function useCompra(
           gasto_cuotas: Array<{
             fecha_pago: string | null;
             medio_pago: MedioPago | null;
+            es_anticipo: boolean;
           }> | null;
         } | null;
       };

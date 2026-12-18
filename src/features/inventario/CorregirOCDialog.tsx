@@ -105,6 +105,15 @@ export function CorregirOCDialog({
   const compra = detalleQuery.data?.compra ?? null;
   const proveedorNombre = detalleQuery.data?.proveedor_nombre ?? null;
 
+  // El aviso de "cuotas pagas conservan su monto" solo aplica si la OC
+  // realmente tiene plata comprometida (cuotas pagas o anticipo cargado).
+  const hayCuotasComprometidas = useMemo(() => {
+    const cuotas = detalleQuery.data?.gasto?.gasto_cuotas ?? [];
+    return cuotas.some(
+      (c) => c.es_anticipo || (c.fecha_pago !== null && c.fecha_pago !== undefined),
+    );
+  }, [detalleQuery.data]);
+
   const condicionFiscal: CondicionFiscalClub =
     (compra?.condicion_fiscal_club as CondicionFiscalClub | null) ??
     'monotributista';
@@ -314,20 +323,22 @@ export function CorregirOCDialog({
                   </p>
                 </div>
 
-                <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-                  <AlertTriangle
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                    aria-hidden="true"
-                  />
-                  <p>
-                    <strong>Ojo:</strong> las cuotas ya pagadas y el anticipo
-                    conservan su monto (la plata ya se movió). Solo se
-                    redistribuyen las cuotas pendientes con el nuevo total.
-                    Si lo pagado + anticipo ya cubre el nuevo total, la
-                    corrección no se puede aplicar. Todo queda registrado en
-                    el historial de la OC.
-                  </p>
-                </div>
+                {hayCuotasComprometidas && (
+                  <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                    <AlertTriangle
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <p>
+                      <strong>Ojo:</strong> las cuotas ya pagadas y el
+                      anticipo conservan su monto (la plata ya se movió). Solo
+                      se redistribuyen las cuotas pendientes con el nuevo
+                      total. Si lo pagado + anticipo ya cubre el nuevo total,
+                      la corrección no se puede aplicar. Todo queda registrado
+                      en el historial de la OC.
+                    </p>
+                  </div>
+                )}
               </div>
 
               <ItemsSection
