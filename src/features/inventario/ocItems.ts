@@ -1,4 +1,17 @@
-import type { CondicionFiscalClub } from '@/types/database';
+import type { CondicionFiscalClub, ProductoConStock } from '@/types/database';
+
+/**
+ * Texto de la opción en los selectores de producto de las OC. Cuando el
+ * catálogo tiene varios productos con el mismo nombre (ej. indumentaria
+ * que solo difiere en color/talle/código) se agregan los atributos que
+ * los distinguen: `Nombre · COLOR · Talle · codigo`.
+ */
+export function productoOpcionLabel(p: ProductoConStock): string {
+  const extras = [p.color, p.talla, p.codigo].filter(
+    (v): v is string => typeof v === 'string' && v.trim() !== '',
+  );
+  return extras.length === 0 ? p.nombre : `${p.nombre} · ${extras.join(' · ')}`;
+}
 
 export function makeUid(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {

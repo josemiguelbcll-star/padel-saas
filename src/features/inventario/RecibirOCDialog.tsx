@@ -62,6 +62,7 @@ import {
   computeItemCalc,
   EMPTY_CALC,
   makeUid,
+  productoOpcionLabel,
   type ItemCalc,
   type ItemFormState,
 } from './ocItems';
@@ -879,7 +880,7 @@ function ItemCard({
               <option value="">Elegí un producto…</option>
               {opcionesProducto.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.nombre}
+                  {productoOpcionLabel(p)}
                 </option>
               ))}
             </select>
