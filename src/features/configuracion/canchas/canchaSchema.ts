@@ -33,6 +33,14 @@ export const canchaSchema = z.object({
     .transform((v) => (v && v > 0 ? v : null)),
   cubierta: z.boolean(),
   activa: z.boolean(),
+  // Seña por cancha (0214): null = hereda la config de seña del club.
+  sena_requerida: z.boolean().nullable().optional(),
+  sena_tipo: z.enum(['porcentaje', 'fijo']).nullable().optional(),
+  sena_valor: z
+    .number({ invalid_type_error: 'El valor de la seña debe ser un número.' })
+    .min(0, 'El valor de la seña no puede ser negativo.')
+    .nullable()
+    .optional(),
   orden: z
     .number({ invalid_type_error: 'El orden debe ser un número.' })
     .int('El orden debe ser un número entero.')

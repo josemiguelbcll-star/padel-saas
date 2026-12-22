@@ -222,7 +222,7 @@ Deno.serve(async (req: Request) => {
       if (plataformaAdmin.activo === false) {
         return json({ error: 'Tu usuario superadmin está desactivado.' }, 403);
       }
-      const targetClubId = (body as any).club_id || plataformaAdmin.impersonated_club_id;
+      const targetClubId = (raw as { club_id?: number }).club_id || plataformaAdmin.impersonated_club_id;
       if (!targetClubId) {
         return json(
           { error: 'Debes indicar el club o estar impersonando uno para crear usuarios.' },
