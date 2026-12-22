@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Send, Eye, RefreshCw } from 'lucide-react';
+import { WhatsappConfigCard } from './WhatsappConfigCard';
 
 interface TemplateConfig {
   confirmacion: string;
@@ -28,7 +29,9 @@ const VARIABLES = [
 
 export function MensajeriaPage() {
   const { club, updateClub } = useSession();
-  const templatesCfg = (club?.config as any)?.whatsapp_templates ?? {};
+  const templatesCfg =
+    ((club?.config as Record<string, unknown> | undefined)
+      ?.whatsapp_templates as Partial<TemplateConfig> | undefined) ?? {};
 
   const [confirmacion, setConfirmacion] = useState<string>(
     templatesCfg.confirmacion || DEFAULT_TEMPLATES.confirmacion
@@ -130,6 +133,8 @@ export function MensajeriaPage() {
           Personalizá las notificaciones automáticas y mensajes predefinidos que enviás a tus clientes a través de WhatsApp.
         </p>
       </header>
+
+      <WhatsappConfigCard />
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Left Column: Editor */}

@@ -113,6 +113,15 @@ export function useJugadores(): UseQueryResult<JugadorConEstadisticas[], Error> 
       if (jugadoresRes.error) {
         throw new Error(mapPostgrestError(jugadoresRes.error));
       }
+      // Si el RPC de estadísticas falla, antes se ignoraba y la página
+      // mostraba todo en cero sin explicación. Ahora se propaga el error.
+      if (statsRes.error) {
+        console.error(
+          '[useJugadores] fn_estadisticas_jugadores falló:',
+          statsRes.error,
+        );
+        throw new Error(mapPostgrestError(statsRes.error));
+      }
 
       const statsMap = new Map<number, EstadisticasJugador>();
       if (statsRes.data && Array.isArray(statsRes.data)) {

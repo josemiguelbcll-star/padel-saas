@@ -38,6 +38,7 @@ import {
   obtenerFranjasDisponibles,
 } from './utils/resolverTarifa';
 import { normalizarHora, sumarMinutos } from './utils/horaUtils';
+import { supabase } from '@/lib/supabase';
 
 export interface NuevoReservaSlot {
   cancha: Cancha;
@@ -259,6 +260,12 @@ function NuevaReservaBodyReady({
   const [observaciones, setObservaciones] = useState<string>('');
   const [errors, setErrors] = useState<FieldErrors>({});
 
+  // Seña por cancha (0214): si la cancha la requiere, se puede eximir en
+  // ESTE turno sin tocar la config de la cancha.
+  const canchaPideSena = slot.cancha.sena_requerida === true;
+  const canchaSinSena = slot.cancha.sena_requerida === false;
+  const [exentaSena, setExentaSena] = useState(false);
+
   const cuentasQuery = useCuentas();
   const cuentasActivas = useMemo(() => {
     return (cuentasQuery.data ?? []).filter((c) => c.activa);
@@ -453,7 +460,17 @@ function NuevaReservaBodyReady({
     };
 
     try {
-      await crearMutation.mutateAsync(input);
+      const reserva = await crearMutation.mutateAsync(input);
+      // Marca de auditoría: seña eximida en este turno puntual.
+      if (exentaSena) {
+        const { error: exentaError } = await supabase
+          .from('reservas')
+          .update({ exenta_sena: true })
+          .eq('id', reserva.id);
+        if (exentaError) {
+          console.error('No se pudo marcar exenta_sena:', exentaError);
+        }
+      }
       onDone();
     } catch (err) {
       setErrors({
@@ -747,6 +764,38 @@ function NuevaReservaBodyReady({
           </div>
         </div>
 
+        {/* Seña por cancha (0214): aviso + exención por turno */}
+        {canchaPideSena && (
+          <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+            <input
+              id="reserva-exenta-sena"
+              type="checkbox"
+              checked={exentaSena}
+              onChange={(e) => {
+                const v = e.target.checked;
+                setExentaSena(v);
+                if (v) cambiarEstado('pendiente');
+              }}
+              disabled={isPending}
+              className="mt-0.5 h-3.5 w-3.5 rounded border-input"
+            />
+            <Label
+              htmlFor="reserva-exenta-sena"
+              className="cursor-pointer text-xs font-normal leading-relaxed"
+            >
+              <strong>Esta cancha requiere seña.</strong>{' '}
+              {exentaSena
+                ? 'Seña eximida en este turno — queda registrado y no afecta futuros alquileres.'
+                : 'Si querés cobrarla, elegí estado "Señado" o "Pagado". Si no, marcá la casilla para eximirla solo acá.'}
+            </Label>
+          </div>
+        )}
+        {canchaSinSena && (
+          <p className="text-[11px] text-muted-foreground">
+            Esta cancha no cobra seña en reservas desde la app.
+          </p>
+        )}
+
         {/* Estado */}
         <div className="space-y-2">
           <Label>Estado</Label>
@@ -888,8 +937,14 @@ function NuevaReservaBodyReady({
             </div>
             {club && (medioPago === 'transferencia' || cuentasActivas.find((c) => c.id === selectedCuentaId)?.tipo === 'banco') && (
               (() => {
-                const alias = (club as any)?.cbu_alias || ((club.config as any)?.deposito ?? {}).transferencia_alias;
-                const banco = (club as any)?.nombre_banco;
+                const depositoCfg = club.config?.deposito as
+                  | Record<string, unknown>
+                  | undefined;
+                const alias =
+                  club.cbu_alias ??
+                  (depositoCfg?.transferencia_alias as string | undefined) ??
+                  null;
+                const banco = club.nombre_banco ?? null;
                 if (!alias && !banco) return null;
                 return (
                   <div className="rounded-md border border-primary/20 bg-primary/5 p-3 text-sm space-y-1">

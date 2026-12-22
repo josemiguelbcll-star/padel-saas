@@ -447,6 +447,17 @@ export interface Cancha {
   orden: number;
   /** Tarifa asignada o predeterminada a esta cancha (opcional). */
   tarifa_id?: number | null;
+  /**
+   * Config de seña por cancha (0214):
+   *   null/undefined → hereda la config de seña del club.
+   *   true  → reservas desde la app deben pagar seña.
+   *   false → esta cancha NO cobra seña aunque el club la tenga.
+   */
+  sena_requerida?: boolean | null;
+  /** Override del tipo de seña de:: esta cancha. NULL = usa el del club. */
+  sena_tipo?: 'porcentaje' | 'fijo' | null;
+  /** Override del valor ( % o monto fijo ). NULL = usa el del club. */
+  sena_valor?: number | null;
   /** Tarifa relacionada si se consulta con join */
   tarifa?: {
     id: number;
@@ -770,6 +781,11 @@ export interface Reserva {
    * `estado` ni del EXCLUDE no_overlap_reservas.
    */
   cerrado_en: string | null;
+  /**
+   * TRUE = el admin eximió la seña en:: este turno puntual (0214).
+   * Auditoría solamente — no afecta la config de la cancha.
+   */
+  exenta_sena?: boolean;
 }
 
 /**

@@ -60,7 +60,17 @@ type FieldErrors = Partial<
   Record<keyof CanchaFormState | 'form', string>
 >;
 
-const defaultState: CanchaFormState = {
+/** Estado del form: CanchaFormState + campos UI de la seña por cancha. */
+type CanchaDialogState = CanchaFormState & {
+  /** 'heredar' = usa la config de seña del club; 'requiere'/'no' = override. */
+  sena_modo: 'heredar' | 'requiere' | 'no';
+  /** Override del tipo de seña de:: esta cancha. 'heredar' = usa el del club. */
+  sena_tipo_ui: 'heredar' | 'porcentaje' | 'fijo';
+  /** Valor como string del input (vacío = heredar del club). */
+  sena_valor_ui: string;
+};
+
+const defaultState: CanchaDialogState = {
   nombre: '',
   tipo: '',
   deporte: 'padel',
@@ -68,9 +78,12 @@ const defaultState: CanchaFormState = {
   cubierta: false,
   activa: true,
   orden: 0,
+  sena_modo: 'heredar',
+  sena_tipo_ui: 'heredar',
+  sena_valor_ui: '',
 };
 
-function canchaToFormState(c: Cancha): CanchaFormState {
+function canchaToFormState(c: Cancha): CanchaDialogState {
   return {
     nombre: c.nombre,
     tipo: c.tipo ?? '',
@@ -79,6 +92,20 @@ function canchaToFormState(c: Cancha): CanchaFormState {
     cubierta: c.cubierta,
     activa: c.activa,
     orden: c.orden,
+    sena_modo:
+      c.sena_requerida === null || c.sena_requerida === undefined
+        ? 'heredar'
+        : c.sena_requerida
+          ? 'requiere'
+          : 'no',
+    sena_tipo_ui:
+      c.sena_tipo === 'porcentaje' || c.sena_tipo === 'fijo'
+        ? c.sena_tipo
+        : 'heredar',
+    sena_valor_ui:
+      c.sena_valor !== null && c.sena_valor !== undefined
+        ? String(c.sena_valor)
+        : '',
   };
 }
 
@@ -93,7 +120,7 @@ function CanchaFormBody({ initialValue, onDone }: CanchaFormBodyProps) {
   const updateMutation = useUpdateCancha();
   const tarifasQuery = useTarifas();
 
-  const [state, setState] = useState<CanchaFormState>(
+  const [state, setState] = useState<CanchaDialogState>(
     initialValue ? canchaToFormState(initialValue) : defaultState,
   );
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -121,7 +148,26 @@ function CanchaFormBody({ initialValue, onDone }: CanchaFormBodyProps) {
     event.preventDefault();
     setErrors({});
 
-    const parsed = canchaSchema.safeParse(state);
+    // Mapear los campos UI de la seña al shape que espera el schema/DB.
+    const { sena_modo, sena_tipo_ui, sena_valor_ui, ...baseState } = state;
+    const senaValorNum =
+      sena_valor_ui.trim() === '' ? null : Number(sena_valor_ui);
+    if (senaValorNum !== null && (!Number.isFinite(senaValorNum) || senaValorNum < 0)) {
+      setErrors({ form: 'El valor de la seña debe ser un número mayor o igual a 0.' });
+      return;
+    }
+    if (sena_tipo_ui !== 'heredar' && senaValorNum === null) {
+      setErrors({ form: 'Si definís un tipo de seña para:: la cancha, también indicá el valor.' });
+      return;
+    }
+
+    const parsed = canchaSchema.safeParse({
+      ...baseState,
+      sena_requerida:
+        sena_modo === 'heredar' ? null : sena_modo === 'requiere',
+      sena_tipo: sena_tipo_ui === 'heredar' ? null : sena_tipo_ui,
+      sena_valor: senaValorNum,
+    });
     if (!parsed.success) {
       const fieldErrors: FieldErrors = {};
       for (const issue of parsed.error.issues) {
@@ -287,6 +333,71 @@ function CanchaFormBody({ initialValue, onDone }: CanchaFormBodyProps) {
           {errors.tarifa_id && (
             <p className="text-xs text-destructive">{errors.tarifa_id}</p>
           )}
+        </div>
+
+        {/* Seña por cancha (0214) */}
+        <div className="space-y-2 rounded-lg border border-border p-3.5">
+          <Label className="text-xs font-semibold text-foreground">
+            Seña para reservas desde la app
+          </Label>
+          <select
+            value={state.sena_modo}
+            onChange={(e) =>
+              setState({
+                ...state,
+                sena_modo: e.target.value as CanchaDialogState['sena_modo'],
+              })
+            }
+            disabled={isPending}
+            className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <option value="heredar">Heredar del club (config general)</option>
+            <option value="requiere">Esta cancha requiere seña</option>
+            <option value="no">Esta cancha NO cobra seña</option>
+          </select>
+
+          {state.sena_modo === 'requiere' && (
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <select
+                value={state.sena_tipo_ui}
+                onChange={(e) =>
+                  setState({
+                    ...state,
+                    sena_tipo_ui:
+                      e.target.value as CanchaDialogState['sena_tipo_ui'],
+                  })
+                }
+                disabled={isPending}
+                className="flex h-9 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <option value="heredar">Tipo del club</option>
+                <option value="porcentaje">Porcentaje del turno</option>
+                <option value="fijo">Monto fijo</option>
+              </select>
+              <Input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={state.sena_valor_ui}
+                onChange={(e) =>
+                  setState({ ...state, sena_valor_ui: e.target.value })
+                }
+                disabled={isPending}
+                placeholder={
+                  state.sena_tipo_ui === 'fijo' ? 'Ej: 10000' : 'Ej: 50'
+                }
+                className="h-9 text-sm"
+              />
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            {state.sena_modo === 'no'
+              ? 'Las reservas de:: esta cancha desde la app se crean sin seña, aunque el club la tenga configurada.'
+              : state.sena_modo === 'requiere'
+                ? 'La app va a pedir seña al reservar esta cancha. Podés dejar tipo/valor en "del club" para usar la config general.'
+                : 'Se usa la configuración de seña general del club (Configuración → Depósito/Seña).'}
+          </p>
         </div>
 
         <div className="flex items-center justify-between rounded-md border border-border p-3">

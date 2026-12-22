@@ -378,6 +378,22 @@ Deno.serve(async (req: Request) => {
       estado: string;
     };
 
+    // 9.b Sembrar finanzas del club (unidades de negocio + categorías de
+    //     gasto por unidad). Sin esto el club queda sin categorías y los
+    //     selectores "Categoría (define unidad del EERR)" salen vacíos.
+    //     Idempotente y no fatal: si falla se loguea y se sigue — el club
+    //     se puede inicializar después a mano.
+    const { error: finanzasError } = await adminClient.rpc(
+      'fn_inicializar_finanzas',
+      { p_club_id: clubData.id },
+    );
+    if (finanzasError) {
+      console.error(
+        '[crear-club] fn_inicializar_finanzas falló (club creado igual):',
+        { clubId: clubData.id, finanzasError },
+      );
+    }
+
     // 10. createUser en auth.users.
     const { data: createdAuth, error: createError } =
       await adminClient.auth.admin.createUser({
