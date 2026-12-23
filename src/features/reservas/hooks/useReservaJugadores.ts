@@ -245,10 +245,10 @@ export interface QuitarPersonaTurnoInput {
  * porque la RLS no distingue, pero la UI no expone el botón sobre el
  * titular (cambiar titular es fuera de scope del paso 1b).
  *
- * En el paso 4, cuando los pagos por persona apunten a
- * reserva_jugadores.id, va a hacer falta evaluar si bloqueamos el
- * borrado de una persona con pagos asociados (probablemente sí, con
- * trigger + mensaje accionable). Por ahora libre.
+ * El borrado lo bloquea el trigger trg_bloquear_borrar_persona_con_pagos
+ * (migración 0217): si la persona tiene cobros en reserva_pagos, el
+ * DELETE falla y hay que eliminar/corregir los pagos primero — evita que
+ * el pago quede huérfano (ON DELETE SET NULL) y se atribuya al titular.
  */
 export function useQuitarPersonaTurno(): UseMutationResult<
   void,

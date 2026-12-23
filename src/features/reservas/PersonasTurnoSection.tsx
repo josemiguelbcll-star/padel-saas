@@ -39,6 +39,7 @@ import {
 } from './hooks/useReservaPagos';
 import { useCobrarPersonaTurno } from './hooks/useCobrarPersonaTurno';
 import { useEliminarPagoReserva } from './hooks/useEliminarPagoReserva';
+import { useCorregirMontoPagoReserva } from './hooks/useCorregirMontoPagoReserva';
 import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
 import { useSession } from '@/features/auth';
 import {
@@ -169,6 +170,7 @@ export function PersonasTurnoSection({
   const cambiarTitular = useCambiarTitularReserva();
   const cobrar = useCobrarPersonaTurno();
   const eliminarPago = useEliminarPagoReserva();
+  const corregirMontoPago = useCorregirMontoPagoReserva();
 
   const [error, setError] = useState<string | null>(null);
   const [showAgregar, setShowAgregar] = useState(false);
@@ -184,7 +186,8 @@ export function PersonasTurnoSection({
     quitar.isPending ||
     cambiarTitular.isPending ||
     cobrar.isPending ||
-    eliminarPago.isPending;
+    eliminarPago.isPending ||
+    corregirMontoPago.isPending;
 
   const personas = useMemo<ReservaJugadorConNombre[]>(
     () => jugadoresQuery.data ?? [],
@@ -535,6 +538,29 @@ export function PersonasTurnoSection({
     }
   }
 
+  async function handleCorregirMonto(
+    pagoId: number,
+    montoNuevo: number,
+    motivo?: string,
+  ): Promise<void> {
+    setError(null);
+    try {
+      await corregirMontoPago.mutateAsync({
+        pagoId,
+        reservaId,
+        fechaReserva: fecha,
+        montoNuevo,
+        motivo,
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No pudimos corregir el monto del pago.',
+      );
+    }
+  }
+
   async function handleEliminarPago(pagoId: number, motivo?: string): Promise<void> {
     setError(null);
     try {
@@ -647,7 +673,14 @@ export function PersonasTurnoSection({
           <ul className="space-y-2">
             {jugadores.map((j, idx) => {
               const saldo = saldosPorPersona.get(j.id);
-              const pagosPropios = pagos.filter((p) => p.reserva_jugador_id === j.id);
+              // Los pagos sin reserva_jugador_id (huérfanos o grupales) ya los
+              // atribuye al titular calcularSaldosPersonas; acá los mostramos
+              // también en su lista para que se puedan corregir/eliminar.
+              const pagosPropios = pagos.filter(
+                (p) =>
+                  p.reserva_jugador_id === j.id ||
+                  (j.es_titular === true && p.reserva_jugador_id == null),
+              );
               return (
                 <JugadorCard
                   key={j.id}
@@ -656,6 +689,7 @@ export function PersonasTurnoSection({
                   saldo={saldo}
                   pagosPropios={pagosPropios}
                   onEliminarPago={handleEliminarPago}
+                  onCorregirMonto={handleCorregirMonto}
                   globalRestante={globalRestante}
                   cobrosBloqueados={cobrosBloqueados}
                   vinculandoActivo={vinculandoId === j.id}
@@ -714,6 +748,7 @@ export function PersonasTurnoSection({
                   saldo={saldo}
                   pagosPropios={pagosPropios}
                   onEliminarPago={handleEliminarPago}
+                  onCorregirMonto={handleCorregirMonto}
                   globalRestante={globalRestante}
                   cobrosBloqueados={cobrosBloqueados}
                   cobrandoActivo={cobrandoId === inv.id}
@@ -1061,6 +1096,11 @@ interface JugadorCardProps {
   saldo: SaldoPersona | undefined;
   pagosPropios: ReservaPago[];
   onEliminarPago: (pagoId: number, motivo?: string) => Promise<void>;
+  onCorregirMonto: (
+    pagoId: number,
+    montoNuevo: number,
+    motivo?: string,
+  ) => Promise<void>;
   globalRestante: number;
   cobrosBloqueados: boolean;
   vinculandoActivo: boolean;
@@ -1096,6 +1136,7 @@ function JugadorCard({
   saldo,
   pagosPropios,
   onEliminarPago,
+  onCorregirMonto,
   globalRestante,
   cobrosBloqueados,
   vinculandoActivo,
@@ -1334,6 +1375,7 @@ function JugadorCard({
       <RowPagosPersona
         pagosPropios={pagosPropios}
         onEliminarPago={onEliminarPago}
+        onCorregirMonto={onCorregirMonto}
         disabled={disabled}
         readOnly={readOnly}
       />
@@ -1353,6 +1395,11 @@ interface InvitadoCardProps {
   saldo: SaldoPersona | undefined;
   pagosPropios: ReservaPago[];
   onEliminarPago: (pagoId: number, motivo?: string) => Promise<void>;
+  onCorregirMonto: (
+    pagoId: number,
+    montoNuevo: number,
+    motivo?: string,
+  ) => Promise<void>;
   globalRestante: number;
   cobrosBloqueados: boolean;
   cobrandoActivo: boolean;
@@ -1381,6 +1428,7 @@ function InvitadoCard({
   saldo,
   pagosPropios,
   onEliminarPago,
+  onCorregirMonto,
   globalRestante,
   cobrosBloqueados,
   cobrandoActivo,
@@ -1502,6 +1550,7 @@ function InvitadoCard({
       <RowPagosPersona
         pagosPropios={pagosPropios}
         onEliminarPago={onEliminarPago}
+        onCorregirMonto={onCorregirMonto}
         disabled={disabled}
         readOnly={readOnly}
       />
@@ -1599,11 +1648,17 @@ function ContextoLinea({
 function RowPagosPersona({
   pagosPropios,
   onEliminarPago,
+  onCorregirMonto,
   disabled,
   readOnly,
 }: {
   pagosPropios: ReservaPago[];
   onEliminarPago: (pagoId: number, motivo?: string) => Promise<void>;
+  onCorregirMonto: (
+    pagoId: number,
+    montoNuevo: number,
+    motivo?: string,
+  ) => Promise<void>;
   disabled: boolean;
   readOnly?: boolean;
 }) {
@@ -1614,19 +1669,41 @@ function RowPagosPersona({
   const [confirmingPagoId, setConfirmingPagoId] = useState<number | null>(null);
   const [motivo, setMotivo] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
+  const [editandoPagoId, setEditandoPagoId] = useState<number | null>(null);
+  const [montoEditStr, setMontoEditStr] = useState('');
 
   if (pagosPropios.length === 0) return null;
 
   function cancelar() {
     setConfirmingPagoId(null);
+    setEditandoPagoId(null);
+    setMontoEditStr('');
     setMotivo('');
     setLocalError(null);
+  }
+
+  function confirmarCorreccionMonto(p: ReservaPago, cajaCerrada: boolean): void {
+    const monto = parseFloat(montoEditStr.replace(',', '.'));
+    if (isNaN(monto) || monto <= 0) {
+      setLocalError('Ingresá un monto mayor a cero.');
+      return;
+    }
+    if (cajaCerrada && motivo.trim() === '') {
+      setLocalError('Indicá el motivo de la corrección.');
+      return;
+    }
+    void onCorregirMonto(
+      p.id,
+      monto,
+      cajaCerrada ? motivo.trim() : undefined,
+    ).then(() => cancelar());
   }
 
   return (
     <div className="mt-1 space-y-1">
       {pagosPropios.map((p) => {
         const isConfirming = confirmingPagoId === p.id;
+        const isEditing = editandoPagoId === p.id;
         // Cobro que ya entró a una caja cerrada: solo un admin puede corregirlo.
         const cajaCerrada =
           p.turno_caja_id != null && cajasCerradas.has(p.turno_caja_id);
@@ -1644,6 +1721,14 @@ function RowPagosPersona({
             <span className="text-[10px] text-muted-foreground font-normal">
               ({medioLabel})
             </span>
+            {p.reserva_jugador_id == null && (
+              <span
+                className="text-[10px] font-normal text-amber-600"
+                title="Este cobro no tiene persona asignada; se muestra acá por ser el titular. Corregí el monto o eliminá el pago si corresponde."
+              >
+                sin asignar
+              </span>
+            )}
             {!readOnly && cajaCerrada && !puedeCorregir && (
               <span
                 className="inline-flex items-center gap-1 text-[10px] font-normal text-muted-foreground"
@@ -1654,7 +1739,58 @@ function RowPagosPersona({
               </span>
             )}
             {!readOnly && (!cajaCerrada || puedeCorregir) && (
-              isConfirming ? (
+              isEditing ? (
+                <div className="flex flex-col gap-1">
+                  {cajaCerrada && (
+                    <Input
+                      value={motivo}
+                      onChange={(e) => {
+                        setMotivo(e.target.value);
+                        setLocalError(null);
+                      }}
+                      placeholder="Motivo de la corrección"
+                      className="h-7 text-[11px]"
+                      disabled={disabled}
+                    />
+                  )}
+                  <div className="flex items-center gap-1">
+                    <Input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.01"
+                      min="0.01"
+                      value={montoEditStr}
+                      onChange={(e) => {
+                        setMontoEditStr(e.target.value);
+                        setLocalError(null);
+                      }}
+                      placeholder="Nuevo monto"
+                      className="h-7 w-24 text-[11px]"
+                      disabled={disabled}
+                    />
+                    <button
+                      type="button"
+                      onClick={cancelar}
+                      disabled={disabled}
+                      className="rounded p-0.5 hover:bg-muted text-muted-foreground"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => confirmarCorreccionMonto(p, cajaCerrada)}
+                      disabled={disabled}
+                      className="rounded bg-primary p-0.5 text-primary-foreground hover:bg-primary/90"
+                      title="Guardar monto corregido"
+                    >
+                      <Check className="h-3 w-3" />
+                    </button>
+                  </div>
+                  {localError && (
+                    <span className="text-[9px] text-destructive">{localError}</span>
+                  )}
+                </div>
+              ) : isConfirming ? (
                 <div className="flex flex-col gap-1">
                   {cajaCerrada && (
                     <Input
@@ -1704,22 +1840,44 @@ function RowPagosPersona({
                   )}
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLocalError(null);
-                    setConfirmingPagoId(p.id);
-                  }}
-                  disabled={disabled}
-                  className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-destructive transition-colors"
-                  title={
-                    cajaCerrada
-                      ? 'Corregir un cobro de caja cerrada (requiere motivo)'
-                      : 'Eliminar este pago'
-                  }
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                <span className="inline-flex items-center gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocalError(null);
+                      setEditandoPagoId(p.id);
+                      setConfirmingPagoId(null);
+                      setMontoEditStr(String(p.monto));
+                      setMotivo('');
+                    }}
+                    disabled={disabled}
+                    className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                    title={
+                      cajaCerrada
+                        ? 'Corregir el monto de este cobro (caja cerrada: requiere motivo)'
+                        : 'Corregir el monto de este cobro'
+                    }
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocalError(null);
+                      setConfirmingPagoId(p.id);
+                      setEditandoPagoId(null);
+                    }}
+                    disabled={disabled}
+                    className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-destructive transition-colors"
+                    title={
+                      cajaCerrada
+                        ? 'Corregir un cobro de caja cerrada (requiere motivo)'
+                        : 'Eliminar este pago'
+                    }
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </span>
               )
             )}
           </div>
