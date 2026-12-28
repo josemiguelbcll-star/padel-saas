@@ -3,6 +3,8 @@ import { Ban, Clock, Pencil, Repeat, TrendingUp } from 'lucide-react';
 import type { OtroIngreso } from '@/types/database';
 import { MEDIO_PAGO_LABEL } from './finanzasSchemas';
 import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 
 const currencyFmt = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -31,6 +33,7 @@ export function OtrosIngresosList({
   onAnular?: (i: OtroIngreso) => void;
 }) {
   const cuentasQuery = useCuentas();
+  const paginacion = useClientPagination(ingresos, 25);
   const cuentasById = useMemo(() => {
     const m = new Map<number, string>();
     for (const c of cuentasQuery.data ?? []) m.set(c.id, c.nombre);
@@ -68,7 +71,7 @@ export function OtrosIngresosList({
           </tr>
         </thead>
         <tbody>
-          {ingresos.map((i) => {
+          {paginacion.pageItems.map((i) => {
             const esCobrado = i.fecha_cobro !== null;
             const cuentaNombre = i.cuenta_id ? cuentasById.get(i.cuenta_id) : null;
             return (
@@ -156,6 +159,10 @@ export function OtrosIngresosList({
           })}
         </tbody>
       </table>
+      <DataPagination
+        pagination={paginacion}
+        className="border-t border-border/60"
+      />
     </div>
   );
 }

@@ -23,6 +23,9 @@ import { useSession } from '@/features/auth';
 import { useJugadores } from '@/features/reservas/hooks/useJugadores';
 import { mapPostgrestError } from '@/lib/dbErrors';
 import { getPermiso } from '@/lib/permisos';
+import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import { supabase } from '@/lib/supabase';
 import type {
   MedioPago,
@@ -98,6 +101,22 @@ function nuevaClave(): string {
   return `${Date.now()}-${Math.random()}`;
 }
 
+/** Date → valor para input datetime-local en hora local. */
+function toLocalInputValue(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+type PresetFiltroVentas = 'todas' | 'hoy' | 'ayer' | 'semana' | 'mes' | 'custom';
+
+const PRESETS_FILTRO: { value: Exclude<PresetFiltroVentas, 'custom'>; label: string }[] = [
+  { value: 'todas', label: 'Todas' },
+  { value: 'hoy', label: 'Hoy' },
+  { value: 'ayer', label: 'Ayer' },
+  { value: 'semana', label: 'Esta semana' },
+  { value: 'mes', label: 'Este mes' },
+];
+
 function invalidarDatosDeVentas(queryClient: ReturnType<typeof useQueryClient>): void {
   void queryClient.invalidateQueries({ queryKey: ['buffet', 'ventas'] });
   void queryClient.invalidateQueries({ queryKey: PRODUCTOS_CON_STOCK_QUERY_KEY });
@@ -146,7 +165,39 @@ export function HistorialVentas() {
   // Filtro por rango de fecha/hora (aplica a la tabla y a la descarga CSV).
   const [filtroDesde, setFiltroDesde] = useState('');
   const [filtroHasta, setFiltroHasta] = useState('');
+  const [presetFiltro, setPresetFiltro] = useState<PresetFiltroVentas>('todas');
   const [exportando, setExportando] = useState(false);
+
+  function aplicarPreset(preset: Exclude<PresetFiltroVentas, 'custom'>): void {
+    const now = new Date();
+    const inicioDia = (offsetDias: number) => {
+      const d = new Date(now);
+      d.setDate(d.getDate() + offsetDias);
+      d.setHours(0, 0, 0, 0);
+      return d;
+    };
+    if (preset === 'todas') {
+      setFiltroDesde('');
+      setFiltroHasta('');
+    } else if (preset === 'hoy') {
+      setFiltroDesde(toLocalInputValue(inicioDia(0)));
+      setFiltroHasta('');
+    } else if (preset === 'ayer') {
+      setFiltroDesde(toLocalInputValue(inicioDia(-1)));
+      // Hasta = ayer 23:59 (inicio de hoy menos 1 minuto).
+      const finAyer = new Date(inicioDia(0).getTime() - 60_000);
+      setFiltroHasta(toLocalInputValue(finAyer));
+    } else if (preset === 'semana') {
+      // Lunes de la semana actual (semana empieza lunes).
+      const lunes = inicioDia(-((now.getDay() + 6) % 7));
+      setFiltroDesde(toLocalInputValue(lunes));
+      setFiltroHasta('');
+    } else if (preset === 'mes') {
+      setFiltroDesde(toLocalInputValue(new Date(now.getFullYear(), now.getMonth(), 1)));
+      setFiltroHasta('');
+    }
+    setPresetFiltro(preset);
+  }
 
   const rangoIso = useMemo(() => {
     const gte = filtroDesde ? new Date(filtroDesde).toISOString() : null;
@@ -167,7 +218,7 @@ export function HistorialVentas() {
         .select('*')
         .eq('club_id', club.id)
         .order('fecha_hora', { ascending: false })
-        .limit(100);
+        .limit(1000);
       if (rangoIso.gte) query = query.gte('fecha_hora', rangoIso.gte);
       if (rangoIso.lte) query = query.lte('fecha_hora', rangoIso.lte);
       const { data: ventasData, error: ventasError } = await query;
@@ -464,6 +515,9 @@ export function HistorialVentas() {
     setProductoAAgregar('');
   }
 
+  const ventas = ventasQuery.data ?? [];
+  const paginacion = useClientPagination(ventas, 25);
+
   if (ventasQuery.isLoading) {
     return <p className="text-sm text-muted-foreground">Cargando historial de ventas...</p>;
   }
@@ -476,8 +530,6 @@ export function HistorialVentas() {
     );
   }
 
-  const ventas = ventasQuery.data ?? [];
-
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -487,7 +539,26 @@ export function HistorialVentas() {
             Podés corregir o anular ventas recientes. La operación original queda en el historial.
           </p>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-col items-end gap-2">
+          {/* Filtros rápidos por período */}
+          <div className="flex flex-wrap justify-end gap-1.5">
+            {PRESETS_FILTRO.map((p) => (
+              <button
+                key={p.value}
+                type="button"
+                onClick={() => aplicarPreset(p.value)}
+                className={cn(
+                  'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                  presetFiltro === p.value
+                    ? 'border-primary bg-primary/10 text-primary'
+                    : 'border-border/60 text-muted-foreground hover:bg-muted/40 hover:text-foreground',
+                )}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1">
             <Label htmlFor="ventas-desde" className="text-xs text-muted-foreground">
               Desde
@@ -497,7 +568,10 @@ export function HistorialVentas() {
               type="datetime-local"
               className="h-9 w-52"
               value={filtroDesde}
-              onChange={(event) => setFiltroDesde(event.target.value)}
+              onChange={(event) => {
+                setFiltroDesde(event.target.value);
+                setPresetFiltro('custom');
+              }}
             />
           </div>
           <div className="space-y-1">
@@ -509,7 +583,10 @@ export function HistorialVentas() {
               type="datetime-local"
               className="h-9 w-52"
               value={filtroHasta}
-              onChange={(event) => setFiltroHasta(event.target.value)}
+              onChange={(event) => {
+                setFiltroHasta(event.target.value);
+                setPresetFiltro('custom');
+              }}
             />
           </div>
           {(filtroDesde || filtroHasta) && (
@@ -520,6 +597,7 @@ export function HistorialVentas() {
               onClick={() => {
                 setFiltroDesde('');
                 setFiltroHasta('');
+                setPresetFiltro('todas');
               }}
             >
               Limpiar
@@ -535,6 +613,7 @@ export function HistorialVentas() {
             <Download className="mr-1 h-4 w-4" />
             {exportando ? 'Descargando...' : 'Descargar CSV'}
           </Button>
+          </div>
         </div>
       </div>
 
@@ -557,7 +636,7 @@ export function HistorialVentas() {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {ventas.map((venta) => (
+              {paginacion.pageItems.map((venta) => (
                 <tr key={venta.id} className={!venta.activa ? 'text-muted-foreground' : undefined}>
                   <td className="whitespace-nowrap px-3 py-3">
                     {new Date(venta.fecha_hora).toLocaleString('es-AR')}
@@ -621,6 +700,7 @@ export function HistorialVentas() {
               ))}
             </tbody>
           </table>
+          <DataPagination pagination={paginacion} className="border-t border-border/60" />
         </div>
       )}
 

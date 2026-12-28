@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Pencil, Plus, Power, PowerOff, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import { useSession } from '@/features/auth';
 import {
   useActualizarCuenta,
@@ -135,6 +137,8 @@ function CuentasTable({
   onEdit,
   onToggle,
 }: CuentasTableProps) {
+  const paginacion = useClientPagination(cuentas, 25);
+
   if (query.isLoading) {
     return (
       <div className="space-y-2" aria-busy="true">
@@ -190,7 +194,7 @@ function CuentasTable({
             </tr>
           </thead>
           <tbody>
-            {cuentas.map((c) => (
+            {paginacion.pageItems.map((c) => (
               <CuentaRow
                 key={c.id}
                 c={c}
@@ -203,6 +207,10 @@ function CuentasTable({
           </tbody>
         </table>
       </div>
+      <DataPagination
+        pagination={paginacion}
+        className="border-t border-border/60"
+      />
     </div>
   );
 }

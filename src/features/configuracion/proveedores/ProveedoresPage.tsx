@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import { useSession } from '@/features/auth';
 import {
   useProveedores,
@@ -203,6 +205,8 @@ function ProveedoresTable({
   onEdit,
   onToggle,
 }: ProveedoresTableProps) {
+  const paginacion = useClientPagination(proveedores, 25);
+
   if (query.isLoading) {
     return (
       <div className="space-y-2" aria-busy="true">
@@ -275,7 +279,7 @@ function ProveedoresTable({
             </tr>
           </thead>
           <tbody>
-            {proveedores.map((p) => (
+            {paginacion.pageItems.map((p) => (
               <ProveedorRow
                 key={p.id}
                 p={p}
@@ -288,6 +292,10 @@ function ProveedoresTable({
           </tbody>
         </table>
       </div>
+      <DataPagination
+        pagination={paginacion}
+        className="border-t border-border/60"
+      />
     </div>
   );
 }

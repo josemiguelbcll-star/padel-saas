@@ -4,6 +4,8 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import type { FuenteMovimientoStock } from '@/types/database';
 import { useInventarioProductos } from './hooks/useInventarioProductos';
 import {
@@ -292,6 +294,8 @@ function MovimientosTable({
 }: {
   movimientos: MovimientoStockAuditoria[];
 }) {
+  const paginacion = useClientPagination(movimientos, 25);
+
   if (movimientos.length === 0) {
     return (
       <div className="rounded-md border border-dashed border-border p-8 text-center">
@@ -329,12 +333,16 @@ function MovimientosTable({
             </tr>
           </thead>
           <tbody>
-            {movimientos.map((m) => (
+            {paginacion.pageItems.map((m) => (
               <MovimientoRow key={m.id} m={m} />
             ))}
           </tbody>
         </table>
       </div>
+      <DataPagination
+        pagination={paginacion}
+        className="border-t border-border/60"
+      />
     </div>
   );
 }

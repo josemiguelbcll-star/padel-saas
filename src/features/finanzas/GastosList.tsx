@@ -4,6 +4,8 @@ import type { Gasto, MedioPago } from '@/types/database';
 import { MEDIO_PAGO_LABEL } from './finanzasSchemas';
 import type { GastoFila } from './hooks/useGastos';
 import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 
 function medioPagoLabel(medio: MedioPago | 'varios' | null): string {
   if (medio === null) return '';
@@ -37,6 +39,7 @@ export function GastosList({
   onAnular?: (g: Gasto) => void;
 }) {
   const cuentasQuery = useCuentas();
+  const paginacion = useClientPagination(gastos, 25);
   const cuentasById = useMemo(() => {
     const m = new Map<number, string>();
     for (const c of cuentasQuery.data ?? []) m.set(c.id, c.nombre);
@@ -75,7 +78,7 @@ export function GastosList({
           </tr>
         </thead>
         <tbody>
-          {gastos.map((g) => {
+          {paginacion.pageItems.map((g) => {
             const pago = g.pago;
             const cuentaNombre = g.cuenta_id ? cuentasById.get(g.cuenta_id) : null;
             return (
@@ -174,6 +177,10 @@ export function GastosList({
           })}
         </tbody>
       </table>
+      <DataPagination
+        pagination={paginacion}
+        className="border-t border-border/60"
+      />
     </div>
   );
 }

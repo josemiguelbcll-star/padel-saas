@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { PackageCheck, PackageX, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import { Button } from '@/components/ui/button';
 import { useRotacion } from './hooks/useRotacion';
 import {
@@ -177,6 +179,8 @@ function TablaReponer({
   puedeGenerarOC: boolean;
   onPedir: (productoId: number) => void;
 }) {
+  const paginacion = useClientPagination(filas, 25);
+
   return (
     <div className="overflow-x-auto rounded-md border border-border">
       <table className="w-full text-sm">
@@ -193,7 +197,7 @@ function TablaReponer({
           </tr>
         </thead>
         <tbody>
-          {filas.map((f) => {
+          {paginacion.pageItems.map((f) => {
             const sev = severidadFila(f);
             return (
               <tr
@@ -264,6 +268,10 @@ function TablaReponer({
           })}
         </tbody>
       </table>
+      <DataPagination
+        pagination={paginacion}
+        className="border-t border-border/60"
+      />
     </div>
   );
 }

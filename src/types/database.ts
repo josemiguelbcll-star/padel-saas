@@ -1674,3 +1674,144 @@ export interface Anulacion {
   usuario_id: string;
   fecha_hora: string;
 }
+
+// ============================================================================
+// TORNEOS (migración 0218)
+// ============================================================================
+
+export type FormatoTorneo = 'eliminacion' | 'round_robin' | 'round_robin_mata_mata';
+export type EstadoTorneo =
+  | 'borrador'
+  | 'inscripciones'
+  | 'cruces_listos'
+  | 'en_curso'
+  | 'finalizado'
+  | 'cancelado';
+export type ModoParejasTorneo = 'individual' | 'dobles' | 'ambos';
+export type FaseTorneoPartido = 'grupo' | 'eliminacion';
+export type EstadoTorneoPartido = 'pendiente' | 'jugado';
+
+/** Set de un partido: games del lado A y del lado B en ese set. */
+export interface TorneoSet {
+  a: number;
+  b: number;
+}
+
+export interface Torneo {
+  id: number;
+  club_id: number;
+  nombre: string;
+  descripcion: string | null;
+  formato: FormatoTorneo;
+  estado: EstadoTorneo;
+  modo_parejas: ModoParejasTorneo;
+  /** Categorías habilitadas. [] = todas (cuadro 'general' único). */
+  categorias: CategoriaJugador[];
+  fecha_inicio: string | null;
+  fecha_fin: string | null;
+  premio_texto: string | null;
+  token_publico: string;
+  usuario_alta_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Unidad de juego: 1 jugador (individual) o 2 (pareja de dobles). */
+export interface TorneoInscripto {
+  id: number;
+  torneo_id: number;
+  club_id: number;
+  jugador_id: number | null;
+  jugador2_id: number | null;
+  nombre: string;
+  nombre2: string | null;
+  telefono: string | null;
+  categoria: CategoriaJugador | null;
+  estado: 'inscripto' | 'baja';
+  created_at: string;
+}
+
+export interface TorneoPartido {
+  id: number;
+  torneo_id: number;
+  club_id: number;
+  fase: FaseTorneoPartido;
+  /** Cuadro al que pertenece: categoría ('primera'..'octava') o 'general'. */
+  categoria: string;
+  ronda: number;
+  numero: number;
+  es_final: boolean;
+  fecha: string | null;
+  hora_inicio: string | null;
+  hora_fin: string | null;
+  duracion_min: number | null;
+  cancha_id: number | null;
+  estado: EstadoTorneoPartido;
+  inscripto_a_id: number | null;
+  inscripto_b_id: number | null;
+  partido_a_id: number | null;
+  partido_b_id: number | null;
+  sets: TorneoSet[] | null;
+  ganador_inscripto_id: number | null;
+  created_at: string;
+}
+
+/** JSON devuelto por fn_torneo_publico (vista pública sin login). */
+export interface TorneoPublico {
+  torneo: {
+    id: number;
+    nombre: string;
+    descripcion: string | null;
+    formato: FormatoTorneo;
+    estado: EstadoTorneo;
+    modo_parejas: ModoParejasTorneo;
+    categorias: CategoriaJugador[];
+    fecha_inicio: string | null;
+    fecha_fin: string | null;
+    premio_texto: string | null;
+    club: {
+      id: number;
+      nombre: string;
+      logo_path: string | null;
+      direccion: string | null;
+      ciudad: string | null;
+      provincia: string | null;
+      color_primario_hsl: string | null;
+    } | null;
+  };
+  inscriptos: Array<{
+    id: number;
+    nombre: string;
+    nombre2: string | null;
+    categoria: CategoriaJugador | null;
+  }>;
+  partidos: Array<{
+    id: number;
+    fase: FaseTorneoPartido;
+    categoria: string;
+    ronda: number;
+    numero: number;
+    es_final: boolean;
+    fecha: string | null;
+    hora_inicio: string | null;
+    hora_fin: string | null;
+    cancha: string | null;
+    estado: EstadoTorneoPartido;
+    a: string | null;
+    b: string | null;
+    a_id: number | null;
+    b_id: number | null;
+    sets: TorneoSet[] | null;
+    ganador_id: number | null;
+    ganador_side: 'a' | 'b' | null;
+  }>;
+  posiciones: Array<{
+    inscripto_id: number;
+    categoria: string;
+    nombre: string;
+    partidos: number;
+    ganados: number;
+    sets_ganados: number;
+    sets_perdidos: number;
+  }>;
+}

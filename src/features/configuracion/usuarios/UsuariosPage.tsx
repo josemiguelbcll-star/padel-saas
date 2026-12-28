@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { Pencil, Plus, ShieldCheck, UserX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import { useSession } from '@/features/auth';
 import { useUsuariosClub } from '@/features/configuracion/hooks/useUsuariosClub';
 import type { Usuario } from '@/types/database';
@@ -162,6 +164,8 @@ function UsuariosTabla({
   onEditar,
   esUltimoAdminActivo,
 }: UsuariosTablaProps) {
+  const paginacion = useClientPagination(usuarios, 25);
+
   return (
     <div className="overflow-x-auto rounded-md border border-border">
       <table className="w-full text-sm">
@@ -180,7 +184,7 @@ function UsuariosTabla({
           </tr>
         </thead>
         <tbody>
-          {usuarios.map((u) => {
+          {paginacion.pageItems.map((u) => {
             const esYo = u.id === yoId;
             const ultimoAdmin = esUltimoAdminActivo(u);
             return (
@@ -268,6 +272,10 @@ function UsuariosTabla({
           })}
         </tbody>
       </table>
+      <DataPagination
+        pagination={paginacion}
+        className="border-t border-border/60"
+      />
     </div>
   );
 }

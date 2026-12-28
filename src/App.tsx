@@ -20,6 +20,9 @@ const ReservasMatchgoPage = lazy(() => import('@/features/reservas/ReservasMatch
 const TurnosFijosPage = lazy(() => import('@/features/turnos-fijos/TurnosFijosPage').then((m) => ({ default: m.TurnosFijosPage })));
 const InventarioPage = lazy(() => import('@/features/inventario/InventarioPage').then((m) => ({ default: m.InventarioPage })));
 const JugadoresPage = lazy(() => import('@/features/jugadores/JugadoresPage').then((m) => ({ default: m.JugadoresPage })));
+const TorneosPage = lazy(() => import('@/features/torneos/TorneosPage').then((m) => ({ default: m.TorneosPage })));
+const TorneoDetallePage = lazy(() => import('@/features/torneos/TorneoDetallePage').then((m) => ({ default: m.TorneoDetallePage })));
+const TorneoPublicoPage = lazy(() => import('@/features/torneo-publico/TorneoPublicoPage').then((m) => ({ default: m.TorneoPublicoPage })));
 const NoticiasPage = lazy(() => import('@/features/admin/pages/NoticiasPage').then((m) => ({ default: m.NoticiasPage })));
 const BuffetPage = lazy(() => import('@/features/buffet/BuffetPage').then((m) => ({ default: m.BuffetPage })));
 const CajaLayout = lazy(() => import('@/features/caja/CajaLayout').then((m) => ({ default: m.CajaLayout })));
@@ -156,6 +159,7 @@ export function App() {
         <Route path="/buscar" element={<BuscarPage />} />
         <Route path="/privacidad" element={<PrivacidadPage />} />
         <Route path="/club/:slug" element={<ClubProfilePage />} />
+        <Route path="/torneo/:token" element={<TorneoPublicoPage />} />
         <Route path="/prototipo/desafios" element={<DesafiosPrototype />} />
         <Route path="/player/*" element={<PlayerApp />} />
         <Route path="/login" element={<LoginPage />} />
@@ -199,6 +203,9 @@ export function App() {
           <Route path="inventario" element={<ModuleRoute modulos={['inventario', 'ordenes_compra']}><InventarioPage /></ModuleRoute>} />
 
           <Route path="jugadores" element={<ModuleRoute modulo="reservas"><JugadoresPage /></ModuleRoute>} />
+
+          <Route path="torneos" element={<ModuleRoute modulo="torneos"><TorneosPage /></ModuleRoute>} />
+          <Route path="torneos/:id" element={<ModuleRoute modulo="torneos"><TorneoDetallePage /></ModuleRoute>} />
 
           <Route path="noticias" element={<ModuleRoute modulo="noticias"><NoticiasPage /></ModuleRoute>} />
 

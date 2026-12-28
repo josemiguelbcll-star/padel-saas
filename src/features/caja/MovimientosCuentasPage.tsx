@@ -23,6 +23,8 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import { supabase } from '@/lib/supabase';
 import { mapPostgrestError } from '@/lib/dbErrors';
 import { getPermiso } from '@/lib/permisos';
@@ -225,6 +227,8 @@ export function MovimientosCuentasPage() {
   }, [rawRows, usuarioId, filtroTipo, search]);
 
   // Métricas del período
+  const paginacion = useClientPagination(filteredRows, 25);
+
   const { totalIngresos, totalEgresos, flujoNeto } = useMemo(() => {
     let ingresos = 0;
     let egresos = 0;
@@ -754,7 +758,7 @@ export function MovimientosCuentasPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
-                {filteredRows.map((r) => {
+                {paginacion.pageItems.map((r) => {
                   const meta = ORIGEN_LABELS[r.origen] ?? {
                     label: r.origen,
                     badgeClass: 'bg-muted text-muted-foreground',
@@ -838,6 +842,7 @@ export function MovimientosCuentasPage() {
                 </tr>
               </tfoot>
             </table>
+            <DataPagination pagination={paginacion} className="px-4" />
           </div>
         )}
       </div>

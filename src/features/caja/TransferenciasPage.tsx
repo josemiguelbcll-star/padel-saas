@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import { useSession } from '@/features/auth';
 import { useCuentas } from '@/features/configuracion/hooks/useCuentas';
 import {
@@ -118,6 +120,8 @@ export function TransferenciasPage() {
     () => filtered.reduce((acc, r) => acc + r.monto, 0),
     [filtered],
   );
+
+  const paginacion = useClientPagination(filtered, 25);
 
   function nombreCuenta(cuentaId: number | null): string {
     if (cuentaId === null) return '—';
@@ -365,7 +369,7 @@ export function TransferenciasPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((r) => {
+              {paginacion.pageItems.map((r) => {
                 const meta = ORIGEN_META[r.origen];
                 return (
                   <tr
@@ -415,13 +419,17 @@ export function TransferenciasPage() {
               </tr>
             </tfoot>
           </table>
+          <DataPagination
+            pagination={paginacion}
+            className="border-t border-border/60"
+          />
         </div>
       )}
 
       {/* Tarjetas (Mobile) */}
       {!query.isLoading && !query.error && hayDatos && (
         <div className="md:hidden space-y-3">
-          {filtered.map((r) => {
+          {paginacion.pageItems.map((r) => {
             const meta = ORIGEN_META[r.origen];
             return (
               <div
@@ -468,6 +476,10 @@ export function TransferenciasPage() {
               </div>
             );
           })}
+
+          <div className="rounded-lg border border-border bg-card px-3">
+            <DataPagination pagination={paginacion} />
+          </div>
 
           {/* Tarjeta de Total */}
           <div className="rounded-xl border border-border bg-muted/20 p-4 shadow-sm flex items-center justify-between">

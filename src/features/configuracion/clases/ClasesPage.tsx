@@ -10,6 +10,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import { useSession } from '@/features/auth';
 import { useCanchas } from '@/features/configuracion/hooks/useCanchas';
 import {
@@ -214,6 +216,9 @@ function ClasesTable({
   onEdit,
   onDelete,
 }: ClasesTableProps) {
+  const clases = query.data ?? [];
+  const paginacion = useClientPagination(clases, 25);
+
   if (query.isLoading) {
     return (
       <div className="space-y-2" aria-busy="true">
@@ -237,8 +242,6 @@ function ClasesTable({
       </div>
     );
   }
-
-  const clases = query.data ?? [];
 
   if (clases.length === 0) {
     return (
@@ -272,7 +275,7 @@ function ClasesTable({
           </tr>
         </thead>
         <tbody>
-          {clases.map((c) => {
+          {paginacion.pageItems.map((c) => {
             const profesorNombre = c.profesor?.nombre ?? '—';
             const canchaNombre = canchasMap.get(c.cancha_id)?.nombre ?? '—';
             return (
@@ -347,6 +350,10 @@ function ClasesTable({
           })}
         </tbody>
       </table>
+      <DataPagination
+        pagination={paginacion}
+        className="border-t border-border/60"
+      />
     </div>
   );
 }

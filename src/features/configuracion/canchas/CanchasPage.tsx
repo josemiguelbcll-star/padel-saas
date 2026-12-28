@@ -10,6 +10,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import { useSession } from '@/features/auth';
 import {
   useCanchas,
@@ -154,6 +156,9 @@ interface CanchasTableProps {
 }
 
 function CanchasTable({ query, canEdit, onEdit, onDelete }: CanchasTableProps) {
+  const canchas = query.data ?? [];
+  const paginacion = useClientPagination(canchas, 25);
+
   if (query.isLoading) {
     return (
       <div className="space-y-2" aria-busy="true">
@@ -177,8 +182,6 @@ function CanchasTable({ query, canEdit, onEdit, onDelete }: CanchasTableProps) {
       </div>
     );
   }
-
-  const canchas = query.data ?? [];
 
   if (canchas.length === 0) {
     return (
@@ -211,7 +214,7 @@ function CanchasTable({ query, canEdit, onEdit, onDelete }: CanchasTableProps) {
           </tr>
         </thead>
         <tbody>
-          {canchas.map((c) => {
+          {paginacion.pageItems.map((c) => {
             const depId = c.deporte ?? detectarDeporte(c);
             const infoDep = obtenerInfoDeporte(depId);
 
@@ -295,6 +298,10 @@ function CanchasTable({ query, canEdit, onEdit, onDelete }: CanchasTableProps) {
           })}
         </tbody>
       </table>
+      <DataPagination
+        pagination={paginacion}
+        className="border-t border-border/60"
+      />
     </div>
   );
 }

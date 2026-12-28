@@ -19,6 +19,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import { useSession } from '@/features/auth';
 import { getPermiso } from '@/lib/permisos';
 import { useDeleteProducto } from '@/features/configuracion/hooks/useProductos';
@@ -289,6 +291,13 @@ function ProductosTable({
   onCargarStock,
   onDelete,
 }: ProductosTableProps) {
+  const productos = (query.data ?? []).filter(
+    (p) =>
+      (lineaFiltro === 'todas' || p.linea === lineaFiltro) &&
+      productoCoincide(p, busqueda),
+  );
+  const paginacion = useClientPagination(productos, 25);
+
   if (query.isLoading) {
     return (
       <div className="space-y-2" aria-busy="true">
@@ -313,11 +322,6 @@ function ProductosTable({
     );
   }
 
-  const productos = (query.data ?? []).filter(
-    (p) =>
-      (lineaFiltro === 'todas' || p.linea === lineaFiltro) &&
-      productoCoincide(p, busqueda),
-  );
   const lineaLabel =
     lineaFiltro === 'todas'
       ? 'el catálogo'
@@ -363,7 +367,7 @@ function ProductosTable({
             </tr>
           </thead>
           <tbody>
-            {productos.map((p) => (
+            {paginacion.pageItems.map((p) => (
               <tr
                 key={p.id}
                 className={cn(
@@ -449,11 +453,15 @@ function ProductosTable({
             ))}
           </tbody>
         </table>
+        <DataPagination
+          pagination={paginacion}
+          className="border-t border-border/60"
+        />
       </div>
 
       {/* Tarjetas (Mobile) */}
       <div className="md:hidden space-y-3">
-        {productos.map((p) => {
+        {paginacion.pageItems.map((p) => {
           return (
             <div
               key={p.id}
@@ -569,6 +577,9 @@ function ProductosTable({
             </div>
           );
         })}
+      </div>
+      <div className="md:hidden rounded-md border border-border bg-card px-3">
+        <DataPagination pagination={paginacion} />
       </div>
     </>
   );

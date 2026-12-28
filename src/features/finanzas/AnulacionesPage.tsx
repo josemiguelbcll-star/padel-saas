@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import {
   useAnulacionesList,
   type TipoAnulacion,
@@ -122,6 +124,8 @@ export function AnulacionesPage() {
     () => rows.reduce((acc, r) => acc + r.monto, 0),
     [rows]
   );
+
+  const paginacion = useClientPagination(rows, 25);
 
   function setRangoHoy() {
     const h = hoyAR();
@@ -333,7 +337,7 @@ export function AnulacionesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {rows.map((r) => (
+                {paginacion.pageItems.map((r) => (
                   <tr key={r.id} className="hover:bg-muted/30 transition-colors">
                     <td className="px-4 py-3 whitespace-nowrap text-xs text-muted-foreground">
                       {fmtFechaHora(r.fecha_hora)}
@@ -384,6 +388,7 @@ export function AnulacionesPage() {
                 </tr>
               </tfoot>
             </table>
+            <DataPagination pagination={paginacion} className="px-4" />
           </div>
         )}
       </div>

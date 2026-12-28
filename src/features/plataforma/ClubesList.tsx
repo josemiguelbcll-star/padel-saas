@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Building2, ExternalLink, Loader2, Smartphone, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import { useSession } from '@/features/auth/useSession';
 import { getLogoClubUrl } from '@/lib/clubBrand';
 import { EstadoClubBadge } from './EstadoClubBadge';
@@ -35,6 +37,7 @@ export function ClubesList({ clubes, onClickClub }: ClubesListProps) {
   const { impersonateClub } = useSession();
   const navigate = useNavigate();
   const [enteringClubId, setEnteringClubId] = useState<number | null>(null);
+  const paginacion = useClientPagination(clubes, 25);
 
   if (clubes.length === 0) {
     return (
@@ -73,7 +76,7 @@ export function ClubesList({ clubes, onClickClub }: ClubesListProps) {
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
-          {clubes.map((c) => {
+          {paginacion.pageItems.map((c) => {
             const totReservas = c.total_reservas ?? 0;
             const appReservas = c.reservas_app ?? 0;
             const recReservas = c.reservas_presenciales ?? (totReservas - appReservas);
@@ -197,6 +200,10 @@ export function ClubesList({ clubes, onClickClub }: ClubesListProps) {
           })}
         </tbody>
       </table>
+      <DataPagination
+        pagination={paginacion}
+        className="border-t border-border/60"
+      />
     </div>
   );
 }

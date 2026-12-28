@@ -20,6 +20,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import { useProveedores } from '@/features/configuracion/hooks/useProveedores';
 import { useSession } from '@/features/auth';
 import { getPermiso } from '@/lib/permisos';
@@ -444,6 +446,8 @@ function ComprasTable({
   puedeGestionar,
   esAdmin,
 }: ComprasTableProps) {
+  const paginacion = useClientPagination(compras, 25);
+
   if (compras.length === 0) {
     return (
       <div className="rounded-md border border-dashed border-border p-8 text-center">
@@ -485,7 +489,7 @@ function ComprasTable({
             </tr>
           </thead>
           <tbody>
-            {compras.map((c) => (
+            {paginacion.pageItems.map((c) => (
               <ComprasRow
                 key={c.id}
                 c={c}
@@ -501,6 +505,10 @@ function ComprasTable({
           </tbody>
         </table>
       </div>
+      <DataPagination
+        pagination={paginacion}
+        className="border-t border-border/60"
+      />
     </div>
   );
 }
