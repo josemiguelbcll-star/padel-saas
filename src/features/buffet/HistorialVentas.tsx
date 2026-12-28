@@ -82,6 +82,15 @@ const MEDIO_LABEL: Record<MedioPagoVenta, string> = {
   otro: 'Otro',
 };
 
+const fechaHoraFmt = new Intl.DateTimeFormat('es-AR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: true,
+});
+
 const currencyFmt = new Intl.NumberFormat('es-AR', {
   style: 'currency',
   currency: 'ARS',
@@ -438,7 +447,7 @@ export function HistorialVentas() {
           .join(' | ');
         return [
           esc(venta.id),
-          esc(new Date(venta.fecha_hora).toLocaleString('es-AR')),
+          esc(fechaHoraFmt.format(new Date(venta.fecha_hora))),
           esc(venta.activa ? 'Activa' : 'Anulada'),
           esc(productosTxt),
           esc(pagosTxt),
@@ -639,7 +648,7 @@ export function HistorialVentas() {
               {paginacion.pageItems.map((venta) => (
                 <tr key={venta.id} className={!venta.activa ? 'text-muted-foreground' : undefined}>
                   <td className="whitespace-nowrap px-3 py-3">
-                    {new Date(venta.fecha_hora).toLocaleString('es-AR')}
+                    {fechaHoraFmt.format(new Date(venta.fecha_hora))}
                   </td>
                   <td className="px-3 py-3">#{venta.id}</td>
                   <td className="max-w-[260px] px-3 py-3">
