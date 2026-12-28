@@ -3,6 +3,7 @@ import {
   CalendarDays,
   CalendarClock,
   Repeat,
+  Trophy,
   Users,
   Wallet,
   ArrowLeftRight,
@@ -87,6 +88,7 @@ export const navItems: NavItem[] = [
       { label: 'Turnos fijos', to: '/app/turnos-fijos', icon: Repeat },
     ],
   },
+  { label: 'Torneos', to: '/app/torneos', icon: Trophy, modulo: 'torneos' },
   { label: 'Jugadores', to: '/app/jugadores', icon: Users, modulo: 'reservas' },
   { label: 'Noticias', to: '/app/noticias', icon: Smartphone, modulo: 'noticias' },
   {

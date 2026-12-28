@@ -109,6 +109,76 @@ export interface CerrarVentaDialogProps {
   onSuccess: (venta: Venta | null) => void;
 }
 
+// ── Borrador persistente del cierre ─────────────────────────────────
+// Si el usuario navega a otra sección del sistema con el modal abierto,
+// al volver se recupera la división/pagos/cortesías cargadas en vez de
+// empezar de cero. Vive en sessionStorage con TTL (no eterno): se limpia
+// solo al confirmar la venta o al expirar.
+const CIERRE_BORRADOR_TTL_MS = 15 * 60 * 1000; // 15 minutos
+
+interface CierreBorrador {
+  ts: number;
+  itemsKey: string;
+  esPagoMixto: boolean;
+  medio: MedioPago;
+  selectedCuentaId: number | null;
+  obs: string;
+  cortesiaCantidades: Record<number, number>;
+  cortesiaPara: string;
+  singlePersonaTipo: TipoPersonaPago;
+  singleJugador: Jugador | null;
+  singleNombreInvitado: string;
+  personas: PersonaCobro[];
+}
+
+/** Firma de los ítems: si cambiaron desde que se guardó el borrador, se descarta. */
+function itemsKeyDe(items: VentaItemEnriquecido[]): string {
+  return items
+    .map((i) => `${i.producto.id}:${i.cantidad}:${i.producto.precio}`)
+    .sort()
+    .join('|');
+}
+
+function leerBorrador(
+  storageKey: string,
+  items: VentaItemEnriquecido[],
+): CierreBorrador | null {
+  try {
+    const raw = sessionStorage.getItem(storageKey);
+    if (!raw) return null;
+    const draft = JSON.parse(raw) as CierreBorrador;
+    if (!draft || typeof draft.ts !== 'number') return null;
+    if (Date.now() - draft.ts > CIERRE_BORRADOR_TTL_MS) {
+      sessionStorage.removeItem(storageKey);
+      return null;
+    }
+    // Los ítems cambiaron (otra mesa / otro carrito) → el borrador ya no aplica.
+    if (draft.itemsKey !== itemsKeyDe(items)) {
+      sessionStorage.removeItem(storageKey);
+      return null;
+    }
+    return draft;
+  } catch {
+    return null;
+  }
+}
+
+function guardarBorrador(storageKey: string, draft: CierreBorrador): void {
+  try {
+    sessionStorage.setItem(storageKey, JSON.stringify(draft));
+  } catch {
+    // storage lleno/bloqueado: el borrador simplemente no persiste.
+  }
+}
+
+function limpiarBorrador(storageKey: string): void {
+  try {
+    sessionStorage.removeItem(storageKey);
+  } catch {
+    // noop
+  }
+}
+
 /**
  * Componente interactivo para buscar y escribir el nombre de un jugador
  * en tiempo real sin usar un selector estático HTML.
@@ -288,14 +358,23 @@ function CerrarVentaBody({
   const abonado = mesa ? mesaCobrado(mesa) : 0;
   const pendiente = mesa ? mesaPendiente(mesa) : total;
 
+  // Borrador persistente: clave por mesa (o 'mostrador'). Se lee una sola
+  // vez al montar; después se re-escribe en cada cambio del formulario.
+  const storageKey = mesa ? `buffet:cierre:mesa:${mesa.id}` : 'buffet:cierre:mostrador';
+  const [borrador] = useState<CierreBorrador | null>(() =>
+    leerBorrador(storageKey, items),
+  );
+
   // Siempre se puede dividir entre personas (1 o más) o usar pago único
   const [esPagoMixto, setEsPagoMixto] = useState<boolean>(() => {
-    return !!mesa || items.length > 1;
+    return borrador?.esPagoMixto ?? (!!mesa || items.length > 1);
   });
 
-  const [medio, setMedio] = useState<MedioPago>('efectivo');
-  const [selectedCuentaId, setSelectedCuentaId] = useState<number | null>(null);
-  const [obs, setObs] = useState('');
+  const [medio, setMedio] = useState<MedioPago>(() => borrador?.medio ?? 'efectivo');
+  const [selectedCuentaId, setSelectedCuentaId] = useState<number | null>(
+    () => borrador?.selectedCuentaId ?? null,
+  );
+  const [obs, setObs] = useState(() => borrador?.obs ?? '');
   const [error, setError] = useState<string | null>(null);
 
   // ── Cortesías por ítem (0203) ─────────────────────────────────────
@@ -306,8 +385,10 @@ function CerrarVentaBody({
   // directo porque no hay venta que crear.
   const [cortesiaCantidades, setCortesiaCantidades] = useState<
     Record<number, number>
-  >({});
-  const [cortesiaPara, setCortesiaPara] = useState(() => mesa?.nombre ?? '');
+  >(() => borrador?.cortesiaCantidades ?? {});
+  const [cortesiaPara, setCortesiaPara] = useState(
+    () => borrador?.cortesiaPara ?? mesa?.nombre ?? '',
+  );
 
   const registrarCortesia = useRegistrarCortesia();
 
@@ -344,9 +425,15 @@ function CerrarVentaBody({
   const cierreSinCobro = mesaYaPaga || todoCortesia;
 
   // Estado para asignación de persona en Pago Único
-  const [singlePersonaTipo, setSinglePersonaTipo] = useState<TipoPersonaPago>('general');
-  const [singleJugador, setSingleJugador] = useState<Jugador | null>(null);
-  const [singleNombreInvitado, setSingleNombreInvitado] = useState('');
+  const [singlePersonaTipo, setSinglePersonaTipo] = useState<TipoPersonaPago>(
+    () => borrador?.singlePersonaTipo ?? 'general',
+  );
+  const [singleJugador, setSingleJugador] = useState<Jugador | null>(
+    () => borrador?.singleJugador ?? null,
+  );
+  const [singleNombreInvitado, setSingleNombreInvitado] = useState(
+    () => borrador?.singleNombreInvitado ?? '',
+  );
 
   const cuentasQuery = useCuentas();
   // Ordenar cuentas priorizando Caja Física / Efectivo al tope
@@ -379,6 +466,7 @@ function CerrarVentaBody({
 
   // Lista de Personas / Pagadores en modo dividido (arranca en Efectivo)
   const [personas, setPersonas] = useState<PersonaCobro[]>(() => {
+    if (borrador?.personas?.length) return borrador.personas;
     const halves = calcularPartesIguales(totalACobrar, 2);
 
     const p1Jugador = mesaJugadorMatch;
@@ -410,6 +498,43 @@ function CerrarVentaBody({
       },
     ];
   });
+
+  // Persistir el borrador en cada cambio (sessionStorage, TTL 15 min).
+  useEffect(() => {
+    guardarBorrador(storageKey, {
+      ts: Date.now(),
+      itemsKey: itemsKeyDe(items),
+      esPagoMixto,
+      medio,
+      selectedCuentaId,
+      obs,
+      cortesiaCantidades,
+      cortesiaPara,
+      singlePersonaTipo,
+      singleJugador,
+      singleNombreInvitado,
+      personas,
+    });
+  }, [
+    storageKey,
+    items,
+    esPagoMixto,
+    medio,
+    selectedCuentaId,
+    obs,
+    cortesiaCantidades,
+    cortesiaPara,
+    singlePersonaTipo,
+    singleJugador,
+    singleNombreInvitado,
+    personas,
+  ]);
+
+  // Al confirmar la venta/cortesía el borrador ya no aplica.
+  function handleSuccess(venta: Venta | null): void {
+    limpiarBorrador(storageKey);
+    onSuccess(venta);
+  }
 
   // Vincular con cuentas activas cuando carguen, asegurando que el default sea EFECTIVO
   useEffect(() => {
@@ -640,7 +765,7 @@ function CerrarVentaBody({
           clave_idempotencia: claveIdempotencia,
         });
         claveIdempotenciaRef.current = generarClaveIdempotencia();
-        onSuccess(venta);
+        handleSuccess(venta);
       } catch (err) {
         setError(
           err instanceof Error
@@ -662,7 +787,7 @@ function CerrarVentaBody({
           clave_idempotencia: claveIdempotencia,
         });
         claveIdempotenciaRef.current = generarClaveIdempotencia();
-        onSuccess(null);
+        handleSuccess(null);
       } catch (err) {
         setError(
           err instanceof Error
@@ -782,7 +907,7 @@ function CerrarVentaBody({
         void queryClient.invalidateQueries({ queryKey: ['caja-abierta-resumen'] });
 
         claveIdempotenciaRef.current = generarClaveIdempotencia();
-        onSuccess(venta);
+        handleSuccess(venta);
       } catch (err) {
         setError(
           err instanceof Error
@@ -845,7 +970,7 @@ function CerrarVentaBody({
         void queryClient.invalidateQueries({ queryKey: ['caja-abierta-resumen'] });
 
         claveIdempotenciaRef.current = generarClaveIdempotencia();
-        onSuccess(venta);
+        handleSuccess(venta);
       } catch (err) {
         setError(
           err instanceof Error

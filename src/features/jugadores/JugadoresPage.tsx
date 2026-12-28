@@ -22,6 +22,8 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import { useSession } from '@/features/auth';
 import { getPermiso } from '@/lib/permisos';
 import {
@@ -418,6 +420,8 @@ function JugadoresTable({
   onDelete,
   onOpenCC,
 }: JugadoresTableProps) {
+  const paginacion = useClientPagination(jugadores, 25);
+
   if (query.isLoading) {
     return (
       <div className="space-y-2" aria-busy="true">
@@ -475,9 +479,9 @@ function JugadoresTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {jugadores.map((j, idx) => {
+            {paginacion.pageItems.map((j, idx) => {
               const inicial = j.nombre.trim().charAt(0).toUpperCase();
-              const rankPos = j.ranking || idx + 1;
+              const rankPos = j.ranking || paginacion.start + idx;
 
               return (
                 <tr
@@ -627,12 +631,16 @@ function JugadoresTable({
             })}
           </tbody>
         </table>
+        <DataPagination
+          pagination={paginacion}
+          className="border-t border-border/60"
+        />
       </div>
 
       {/* Tarjetas (Mobile) */}
       <div className="md:hidden space-y-3">
-        {jugadores.map((j, idx) => {
-          const rankPos = j.ranking || idx + 1;
+        {paginacion.pageItems.map((j, idx) => {
+          const rankPos = j.ranking || paginacion.start + idx;
 
           return (
             <div
@@ -762,6 +770,9 @@ function JugadoresTable({
             </div>
           );
         })}
+      </div>
+      <div className="md:hidden rounded-lg border border-border bg-card">
+        <DataPagination pagination={paginacion} />
       </div>
     </>
   );

@@ -21,6 +21,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import {
   useTurnosCajaHistorial,
   type TurnoCajaConDetalles,
@@ -212,6 +214,8 @@ export function ArqueosCajaPage() {
       sumaDiferenciaNeta,
     };
   }, [turnosFiltrados]);
+
+  const paginacion = useClientPagination(turnosFiltrados, 25);
 
   // Exportar a CSV para auditoría
   function handleExportarCsv() {
@@ -620,7 +624,7 @@ export function ArqueosCajaPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {turnosFiltrados.map((t) => {
+                {paginacion.pageItems.map((t) => {
                   const esAbierta = t.cerrada_en === null;
                   const diff = t.diferencia ?? 0;
                   const esCuadrada = !esAbierta && Math.abs(diff) < 0.01;
@@ -784,11 +788,15 @@ export function ArqueosCajaPage() {
                 })}
               </tbody>
             </table>
+            <DataPagination
+              pagination={paginacion}
+              className="border-t border-border/60"
+            />
           </div>
 
           {/* Vista Mobile: Tarjetas táctiles y compactas */}
           <div className="md:hidden space-y-2.5">
-            {turnosFiltrados.map((t) => {
+            {paginacion.pageItems.map((t) => {
               const esAbierta = t.cerrada_en === null;
               const diff = t.diferencia ?? 0;
               const esCuadrada = !esAbierta && Math.abs(diff) < 0.01;
@@ -884,6 +892,9 @@ export function ArqueosCajaPage() {
                 </div>
               );
             })}
+          </div>
+          <div className="md:hidden rounded-xl border border-border bg-card px-3">
+            <DataPagination pagination={paginacion} />
           </div>
         </div>
       )}

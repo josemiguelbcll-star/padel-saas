@@ -12,6 +12,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import { useSession } from '@/features/auth';
 import { getPermiso } from '@/lib/permisos';
 import { useUsuariosClub } from '@/features/configuracion/hooks/useUsuariosClub';
@@ -75,6 +77,8 @@ export function CortesiasTab() {
   const registrar = useRegistrarCortesia();
   const actualizar = useActualizarCortesia();
   const eliminar = useEliminarCortesia();
+
+  const paginacionHistorial = useClientPagination(cortesias ?? [], 25);
 
   const [busqueda, setBusqueda] = useState('');
   const [carrito, setCarrito] = useState<ItemCarrito[]>([]);
@@ -472,7 +476,7 @@ export function CortesiasTab() {
           </div>
         ) : (
           <ul className="space-y-2">
-            {cortesias.map((c) => (
+            {paginacionHistorial.pageItems.map((c) => (
               <li
                 key={c.id}
                 className="rounded-lg border border-border bg-card p-3 text-sm"
@@ -530,6 +534,11 @@ export function CortesiasTab() {
               </li>
             ))}
           </ul>
+        )}
+        {cortesias && cortesias.length > 0 && (
+          <div className="rounded-lg border border-border bg-card px-3">
+            <DataPagination pagination={paginacionHistorial} />
+          </div>
         )}
       </section>
 

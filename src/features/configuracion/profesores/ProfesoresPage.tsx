@@ -10,6 +10,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import { useSession } from '@/features/auth';
 import {
   useDeleteProfesor,
@@ -160,6 +162,9 @@ function ProfesoresTable({
   onEdit,
   onDelete,
 }: ProfesoresTableProps) {
+  const profesores = query.data ?? [];
+  const paginacion = useClientPagination(profesores, 25);
+
   if (query.isLoading) {
     return (
       <div className="space-y-2" aria-busy="true">
@@ -183,8 +188,6 @@ function ProfesoresTable({
       </div>
     );
   }
-
-  const profesores = query.data ?? [];
 
   if (profesores.length === 0) {
     return (
@@ -216,7 +219,7 @@ function ProfesoresTable({
           </tr>
         </thead>
         <tbody>
-          {profesores.map((p) => (
+          {paginacion.pageItems.map((p) => (
             <tr
               key={p.id}
               className={cn(
@@ -278,6 +281,10 @@ function ProfesoresTable({
           ))}
         </tbody>
       </table>
+      <DataPagination
+        pagination={paginacion}
+        className="border-t border-border/60"
+      />
     </div>
   );
 }

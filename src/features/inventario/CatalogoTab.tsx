@@ -27,6 +27,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 import type { Producto, ProductoConStock, Linea } from '@/types/database';
 import { useDeleteProducto } from '@/features/configuracion/hooks/useProductos';
 import { useResumenFinanciero } from '@/features/finanzas/hooks/useResumenFinanciero';
@@ -908,6 +910,8 @@ function ProductosTable({
   onCrearProducto: () => void;
   canEdit: boolean;
 }) {
+  const paginacion = useClientPagination(productos, 25);
+
   if (productos.length === 0) {
     return (
       <div className="rounded-md border border-dashed border-border p-8 text-center space-y-3">
@@ -959,7 +963,7 @@ function ProductosTable({
             </tr>
           </thead>
           <tbody>
-            {productos.map((p) => (
+            {paginacion.pageItems.map((p) => (
               <ProductoRow
                 key={p.id}
                 p={p}
@@ -972,6 +976,10 @@ function ProductosTable({
           </tbody>
         </table>
       </div>
+      <DataPagination
+        pagination={paginacion}
+        className="border-t border-border/60"
+      />
     </div>
   );
 }

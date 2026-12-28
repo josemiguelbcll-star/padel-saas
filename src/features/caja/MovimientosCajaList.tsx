@@ -12,6 +12,8 @@ import type {
   CategoriaMovimientoCaja,
   MovimientoCajaUnificado,
 } from './hooks/useMovimientosCaja';
+import { DataPagination } from '@/components/data-table/DataPagination';
+import { useClientPagination } from '@/components/data-table/useClientPagination';
 
 const currencyFmt = new Intl.NumberFormat('es-AR', {
   style: 'currency',
@@ -62,6 +64,8 @@ export function MovimientosCajaList({
 }: {
   movimientos: MovimientoCajaUnificado[];
 }) {
+  const paginacion = useClientPagination(movimientos, 25);
+
   if (movimientos.length === 0) {
     return (
       <div className="rounded-md border border-dashed border-border p-6 text-center">
@@ -84,7 +88,7 @@ export function MovimientosCajaList({
           </tr>
         </thead>
         <tbody>
-          {movimientos.map((m) => {
+          {paginacion.pageItems.map((m) => {
             const cfg = CATEGORIA_CONFIG[m.categoria];
             const esEntrada = m.signo === '+';
             const color = esEntrada
@@ -146,6 +150,10 @@ export function MovimientosCajaList({
           })}
         </tbody>
       </table>
+      <DataPagination
+        pagination={paginacion}
+        className="border-t border-border/60"
+      />
     </div>
   );
 }

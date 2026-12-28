@@ -2,6 +2,7 @@ import type { PermisoModulo, PermisosEstructura, Usuario } from '@/types/databas
 
 export const SECCIONES_PERMISOS = [
   { key: 'reservas', label: 'Reservas y Jugadores', descripcion: 'Grilla de turnos, turnos fijos y ficha de jugadores.' },
+  { key: 'torneos', label: 'Torneos', descripcion: 'Inscripciones, generación de cruces, programación y resultados de torneos.' },
   { key: 'noticias', label: 'Noticias', descripcion: 'Envío de notificaciones y publicación en la app del jugador.' },
   { key: 'caja', label: 'Caja', descripcion: 'Aperturas, cierres de caja, arqueo y ver movimientos de efectivo y transferencias.' },
   { key: 'caja_arqueos', label: 'Arqueos de caja', descripcion: 'Consultar el historial de arqueos propios.' },
@@ -32,6 +33,7 @@ export const PERMISO_MODULO_DEFAULT: PermisoModulo = { ver: false, editar: false
  */
 export const DEFAULT_PERMISOS: Record<string, PermisoModulo> = {
   reservas: { ver: true, editar: true },
+  torneos: { ver: true, editar: true },
   noticias: { ver: true, editar: true },
   caja: { ver: true, editar: true },
   caja_arqueos: { ver: false, editar: false },
