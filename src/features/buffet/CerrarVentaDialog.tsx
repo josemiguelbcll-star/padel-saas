@@ -110,10 +110,12 @@ export interface CerrarVentaDialogProps {
 }
 
 // ── Borrador persistente del cierre ─────────────────────────────────
-// Si el usuario navega a otra sección del sistema con el modal abierto,
-// al volver se recupera la división/pagos/cortesías cargadas en vez de
-// empezar de cero. Vive en sessionStorage con TTL (no eterno): se limpia
-// solo al confirmar la venta o al expirar.
+// Si el usuario navega a otra sección del sistema — o el navegador/OS
+// descarta la pestaña al cambiar de app y la recarga al volver — al
+// reabrir el modal se recupera la división/pagos/cortesías cargadas en
+// vez de empezar de cero. Vive en localStorage (sobrevive reloads y
+// restauración de pestaña, a diferencia de sessionStorage) con TTL:
+// se limpia solo al confirmar la venta o al expirar.
 const CIERRE_BORRADOR_TTL_MS = 15 * 60 * 1000; // 15 minutos
 
 interface CierreBorrador {
@@ -144,17 +146,20 @@ function leerBorrador(
   items: VentaItemEnriquecido[],
 ): CierreBorrador | null {
   try {
-    const raw = sessionStorage.getItem(storageKey);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return null;
     const draft = JSON.parse(raw) as CierreBorrador;
     if (!draft || typeof draft.ts !== 'number') return null;
     if (Date.now() - draft.ts > CIERRE_BORRADOR_TTL_MS) {
-      sessionStorage.removeItem(storageKey);
+      localStorage.removeItem(storageKey);
       return null;
     }
-    // Los ítems cambiaron (otra mesa / otro carrito) → el borrador ya no aplica.
-    if (draft.itemsKey !== itemsKeyDe(items)) {
-      sessionStorage.removeItem(storageKey);
+    // Los ítems cambiaron (otra mesa / otro carrito) → el borrador ya no
+    // aplica. Ojo: si `items` todavía está vacío (el catálogo de
+    // productos aún no terminó de cargar al reabrir el modal), no se
+    // puede comparar — se conserva el borrador igual.
+    if (items.length > 0 && draft.itemsKey !== itemsKeyDe(items)) {
+      localStorage.removeItem(storageKey);
       return null;
     }
     return draft;
@@ -165,7 +170,7 @@ function leerBorrador(
 
 function guardarBorrador(storageKey: string, draft: CierreBorrador): void {
   try {
-    sessionStorage.setItem(storageKey, JSON.stringify(draft));
+    localStorage.setItem(storageKey, JSON.stringify(draft));
   } catch {
     // storage lleno/bloqueado: el borrador simplemente no persiste.
   }
@@ -173,7 +178,7 @@ function guardarBorrador(storageKey: string, draft: CierreBorrador): void {
 
 function limpiarBorrador(storageKey: string): void {
   try {
-    sessionStorage.removeItem(storageKey);
+    localStorage.removeItem(storageKey);
   } catch {
     // noop
   }
@@ -499,7 +504,7 @@ function CerrarVentaBody({
     ];
   });
 
-  // Persistir el borrador en cada cambio (sessionStorage, TTL 15 min).
+  // Persistir el borrador en cada cambio (localStorage, TTL 15 min).
   useEffect(() => {
     guardarBorrador(storageKey, {
       ts: Date.now(),
@@ -558,9 +563,11 @@ function CerrarVentaBody({
     }
   }, [cuentasActivas, cuentaEfectivo, selectedCuentaId]);
 
-  // Si mesaJugadorMatch aparece luego de cargar jugadores, actualizar Persona 1 si estaba vacía
+  // Si mesaJugadorMatch aparece luego de cargar jugadores, actualizar Persona 1 si estaba vacía.
+  // No aplica cuando restauramos un borrador: ahí la persona 1 ya fue
+  // elegida explícitamente por el usuario (invitado, general, otro jugador).
   useEffect(() => {
-    if (mesaJugadorMatch) {
+    if (mesaJugadorMatch && !(borrador?.personas?.length)) {
       setPersonas((prev) => {
         const p0 = prev[0];
         if (p0 && p0.tipo !== 'jugador' && !p0.jugador) {
@@ -569,7 +576,7 @@ function CerrarVentaBody({
         return prev;
       });
     }
-  }, [mesaJugadorMatch]);
+  }, [mesaJugadorMatch, borrador]);
 
   const cerrarMutation = useCerrarVenta();
   const cerrarMesaMutation = useCerrarMesa();
