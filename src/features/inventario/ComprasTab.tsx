@@ -34,6 +34,7 @@ import type {
 } from '@/types/database';
 import { useCompras, type CompraListaFila } from './hooks/useCompras';
 import { useCancelarOC } from './hooks/useCancelarOC';
+import { useEliminarOC } from './hooks/useEliminarOC';
 import { NuevaOCDialog } from './NuevaOCDialog';
 import { RecibirOCDialog } from './RecibirOCDialog';
 import { CorregirOCDialog } from './CorregirOCDialog';
@@ -130,6 +131,7 @@ export function ComprasTab() {
   const [corregirCompraId, setCorregirCompraId] = useState<number | null>(null);
   const [detalleId, setDetalleId] = useState<number | null>(null);
   const [cancelandoFila, setCancelandoFila] = useState<CompraListaFila | null>(null);
+  const [eliminandoFila, setEliminandoFila] = useState<CompraListaFila | null>(null);
 
   const proveedoresActivos = useMemo(
     () =>
@@ -201,6 +203,7 @@ export function ComprasTab() {
           onRowClick={(c) => setDetalleId(c.id)}
           onEditar={openEditarFila}
           onCancelar={(f) => setCancelandoFila(f)}
+          onEliminar={(f) => setEliminandoFila(f)}
           onRecibir={(c) => setRecibirCompraId(c.id)}
           onCorregir={(c) => setCorregirCompraId(c.id)}
           puedeGestionar={puedeGestionarOC}
@@ -250,6 +253,11 @@ export function ComprasTab() {
       <CancelarOCConfirm
         fila={cancelandoFila}
         onClose={() => setCancelandoFila(null)}
+      />
+
+      <EliminarOCConfirm
+        fila={eliminandoFila}
+        onClose={() => setEliminandoFila(null)}
       />
     </div>
   );
@@ -430,6 +438,7 @@ interface ComprasTableProps {
   onRowClick: (c: CompraListaFila) => void;
   onEditar: (c: CompraListaFila) => void;
   onCancelar: (c: CompraListaFila) => void;
+  onEliminar: (c: CompraListaFila) => void;
   onRecibir: (c: CompraListaFila) => void;
   onCorregir: (c: CompraListaFila) => void;
   puedeGestionar: boolean;
@@ -441,6 +450,7 @@ function ComprasTable({
   onRowClick,
   onEditar,
   onCancelar,
+  onEliminar,
   onRecibir,
   onCorregir,
   puedeGestionar,
@@ -496,6 +506,7 @@ function ComprasTable({
                 onClick={() => onRowClick(c)}
                 onEditar={() => onEditar(c)}
                 onCancelar={() => onCancelar(c)}
+                onEliminar={() => onEliminar(c)}
                 onRecibir={() => onRecibir(c)}
                 onCorregir={() => onCorregir(c)}
                 puedeGestionar={puedeGestionar}
@@ -518,6 +529,7 @@ interface ComprasRowProps {
   onClick: () => void;
   onEditar: () => void;
   onCancelar: () => void;
+  onEliminar: () => void;
   onRecibir: () => void;
   onCorregir: () => void;
   puedeGestionar: boolean;
@@ -529,6 +541,7 @@ function ComprasRow({
   onClick,
   onEditar,
   onCancelar,
+  onEliminar,
   onRecibir,
   onCorregir,
   puedeGestionar,
@@ -690,17 +703,45 @@ function ComprasRow({
               >
                 Ver
               </Button>
+              {esAdmin && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onEliminar}
+                  aria-label={`Eliminar definitivamente OC #${c.id}`}
+                  title="Eliminar definitivamente (borra stock, gasto y cuotas)"
+                  className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              )}
             </>
           ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onClick}
-              aria-label={`Ver detalle de compra #${c.id}`}
-            >
-              Ver
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onClick}
+                aria-label={`Ver detalle de compra #${c.id}`}
+              >
+                Ver
+              </Button>
+              {esAdmin && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onEliminar}
+                  aria-label={`Eliminar definitivamente OC #${c.id}`}
+                  title="Eliminar definitivamente"
+                  className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              )}
+            </>
           )}
         </div>
       </td>
@@ -881,6 +922,137 @@ function CancelarOCConfirm({ fila, onClose }: CancelarOCConfirmProps) {
             disabled={cancelar.isPending}
           >
             {cancelar.isPending ? 'Cancelando…' : 'Sí, cancelar OC'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Confirm de eliminar OC definitivamente (inline dialog)
+// ─────────────────────────────────────────────────────────────────────
+
+interface EliminarOCConfirmProps {
+  fila: CompraListaFila | null;
+  onClose: () => void;
+}
+
+function EliminarOCConfirm({ fila, onClose }: EliminarOCConfirmProps) {
+  const eliminar = useEliminarOC();
+  const [motivo, setMotivo] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const motivoOk = motivo.trim().length > 0;
+
+  function handleClose() {
+    setMotivo('');
+    setError(null);
+    onClose();
+  }
+
+  async function handleConfirmar() {
+    if (!fila || !motivoOk) return;
+    setError(null);
+    try {
+      await eliminar.mutateAsync({
+        compra_id: fila.id,
+        motivo: motivo.trim(),
+      });
+      handleClose();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No pudimos eliminar la OC. Probá de nuevo.',
+      );
+    }
+  }
+
+  return (
+    <Dialog
+      open={fila !== null}
+      onOpenChange={(o) => {
+        if (!o) handleClose();
+      }}
+    >
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 text-destructive" aria-hidden="true" />
+            Eliminar OC {fila ? `#${fila.id}` : ''} definitivamente
+          </DialogTitle>
+          <DialogDescription>
+            Se borra <strong>todo</strong> lo que generó la OC y deja de
+            contar en el sistema:
+          </DialogDescription>
+        </DialogHeader>
+
+        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+          <li>La orden de compra y sus ítems.</li>
+          <li>
+            Las entradas de <strong>stock</strong> (el stock de los
+            productos vuelve a como estaba).
+          </li>
+          <li>
+            El <strong>gasto</strong> asociado y <strong>todas sus cuotas</strong>{' '}
+            — incluidas las ya pagadas (anticipo, cuotas): esos pagos dejan
+            de figurar en caja, cuentas por pagar y reportes.
+          </li>
+        </ul>
+        <p className="rounded-md border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
+          No se puede deshacer. Usalo solo para OCs cargadas por error (por
+          ejemplo, en el club equivocado). Después podés cargarla de nuevo
+          en el club correcto.
+        </p>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="eliminar-oc-motivo" className="text-xs">
+            Motivo <span className="text-destructive">*</span>
+          </Label>
+          <textarea
+            id="eliminar-oc-motivo"
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+            disabled={eliminar.isPending}
+            rows={2}
+            maxLength={500}
+            placeholder="Ej: se cargó en el club equivocado."
+            className={cn(
+              'flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              'disabled:cursor-not-allowed disabled:opacity-50',
+            )}
+          />
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+          >
+            {error}
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleClose}
+            disabled={eliminar.isPending}
+          >
+            No, volver
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => {
+              void handleConfirmar();
+            }}
+            disabled={eliminar.isPending || !motivoOk}
+          >
+            {eliminar.isPending ? 'Eliminando…' : 'Sí, eliminar definitivamente'}
           </Button>
         </DialogFooter>
       </DialogContent>
