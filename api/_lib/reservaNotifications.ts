@@ -17,6 +17,8 @@ interface ReservaNotificationData {
 interface ClubNotificationDelivery {
   id: number;
   usuario_id: string;
+  titulo: string;
+  mensaje: string;
   push_enviada: boolean;
   email_enviado: boolean;
 }
@@ -77,8 +79,10 @@ export async function notificarClubPorReserva(
   const reserva = reservaData as unknown as ReservaNotificationData;
   const copy = copyByEvent[evento];
   const clubName = reserva.club?.nombre ?? 'Club';
-  const body = [
-    copy.message,
+  // El texto sale de la notificación guardada (la escribe la base), así el
+  // push y el mail dicen lo mismo que la campanita del club.
+  const armarCuerpo = (mensaje: string) => [
+    mensaje,
     `${reserva.jugador?.nombre ?? 'Jugador'} · ${reserva.cancha?.nombre ?? 'Cancha'}`,
     `${formatFecha(reserva.fecha)} · ${reserva.hora_inicio.slice(0, 5)} a ${reserva.hora_fin.slice(0, 5)}`,
     `Seña: $${Number(reserva.monto_sena).toLocaleString('es-AR')}`,
@@ -86,7 +90,7 @@ export async function notificarClubPorReserva(
 
   const { data: recipients, error: recipientsError } = await supabase
     .from('notificaciones_club')
-    .select('id, usuario_id, push_enviada, email_enviado')
+    .select('id, usuario_id, titulo, mensaje, push_enviada, email_enviado')
     .eq('club_id', reserva.club_id)
     .eq('reserva_id', reservaId)
     .eq('tipo', evento);
@@ -109,8 +113,8 @@ export async function notificarClubPorReserva(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           user_id: delivery.usuario_id,
-          title: copy.title,
-          body,
+          title: delivery.titulo || copy.title,
+          body: armarCuerpo(delivery.mensaje || copy.message),
           url: '/app/reservas',
           data: { tipo: evento, reserva_id: reservaId },
         }),
@@ -153,8 +157,8 @@ export async function notificarClubPorReserva(
         body: JSON.stringify({
           from,
           to: [reserva.club.email],
-          subject: `${clubName}: ${copy.subject}`,
-          text: `${copy.message}\n\n${body}\n\nAbrí el panel del club para ver la reserva.`,
+          subject: `${clubName}: ${pendingEmail?.titulo || copy.subject}`,
+          text: `${armarCuerpo(pendingEmail?.mensaje || copy.message)}\n\nAbrí el panel del club para ver la reserva.`,
         }),
       });
       if (emailResponse.ok) return;

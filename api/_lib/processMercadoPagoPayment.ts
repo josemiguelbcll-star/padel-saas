@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { notificarClubPorReserva } from './reservaNotifications.js';
 import { enviarPushReservaJugador } from './playerReservationNotifications.js';
+import { sendBookingEmail } from './resend.js';
 
 interface PagoMercadoPago {
   id: number;
@@ -81,14 +82,21 @@ export async function verificarYRegistrarPagoMercadoPago(
     await enviarPushReservaJugador(
       reservaId,
       {
-        title: resultado.estado === 'pago_tardio' ? 'Pago recibido, pendiente de revisión' : 'Seña acreditada',
+        title: resultado.estado === 'pago_tardio' ? 'Pago recibido, pendiente de revisión' : 'Turno confirmado',
         body: resultado.estado === 'pago_tardio'
           ? 'El club revisará cómo resolver tu pago y la reserva.'
-          : 'El club debe confirmar el turno. Te avisaremos cuando esté confirmado.',
-        tipo: 'reserva_pago_recibido',
+          : 'Recibimos tu seña y tu cancha ya está confirmada. ¡Te esperamos!',
+        tipo: resultado.estado === 'pago_tardio' ? 'reserva_pago_recibido' : 'reserva_confirmada',
       },
       baseUrl,
     );
+    if (resultado.estado !== 'pago_tardio') {
+      try {
+        await sendBookingEmail(reservaId);
+      } catch (emailError) {
+        console.error('[MercadoPago] No se pudo enviar el correo al jugador:', emailError);
+      }
+    }
   }
   try {
     await notificarClubPorReserva(
@@ -104,7 +112,7 @@ export async function verificarYRegistrarPagoMercadoPago(
     success: true,
     message: resultado.estado === 'pago_tardio'
       ? 'El pago fue registrado y el club debe revisar la reserva.'
-      : 'Seña acreditada. El club debe confirmar el turno.',
+      : 'Seña acreditada. Tu turno está confirmado.',
     reserva: resultado,
   };
 }

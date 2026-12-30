@@ -29,7 +29,8 @@ export function DetalleReservaDrawer({ r, onClose }: DetalleReservaDrawerProps) 
   const puedeSubirComprobante =
     r.estado !== 'cancelada' &&
     r.estado !== 'jugada' &&
-    r.club_confirmada_en === null;
+    r.club_confirmada_en === null &&
+    r.mp_estado === null;
   const { comprobantes, subir: subirComprobante } = useComprobantesReserva(r.id);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [errorComprobante, setErrorComprobante] = useState<string | null>(null);
@@ -97,7 +98,7 @@ export function DetalleReservaDrawer({ r, onClose }: DetalleReservaDrawerProps) 
               borderRadius: 20,
               padding: '4px 12px',
             }}>
-              {labelEstado(r.estado)}
+              {r.estado === 'pendiente' && r.club_confirmada_en !== null ? 'Confirmada' : labelEstado(r.estado)}
             </span>
           </div>
         </div>
@@ -109,7 +110,7 @@ export function DetalleReservaDrawer({ r, onClose }: DetalleReservaDrawerProps) 
             )}
             {r.mp_estado === 'pago_acreditado' && 'Seña acreditada. El club debe confirmar el turno.'}
             {r.mp_estado === 'pago_tardio' && 'El pago llegó fuera del plazo. El club debe revisar cómo resolver la reserva.'}
-            {r.mp_estado === 'confirmada' && 'El club confirmó tu turno.'}
+            {r.mp_estado === 'confirmada' && 'Seña acreditada. Tu turno está confirmado.'}
             {r.mp_estado === 'expirada' && 'La pre-reserva venció y el horario fue liberado.'}
           </div>
         )}
@@ -201,6 +202,11 @@ export function DetalleReservaDrawer({ r, onClose }: DetalleReservaDrawerProps) 
                       ? 'Agregar otro comprobante'
                       : 'Subir comprobante de pago'}
                 </button>
+                {r.mp_expira_en && comprobantes.length === 0 && (
+                  <p className="mt-1.5 text-xs font-semibold text-amber-700">
+                    Subilo antes de las {new Date(r.mp_expira_en).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} o el horario se libera.
+                  </p>
+                )}
                 <p className="mt-1.5 text-[11px] text-slate-400">
                   Foto o PDF del comprobante de la seña (máx. 8 MB). El club lo revisa antes de confirmar tu turno.
                 </p>
