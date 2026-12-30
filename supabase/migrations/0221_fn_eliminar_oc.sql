@@ -10,11 +10,12 @@
 --
 -- fn_eliminar_oc borra la cadena completa en una transacción:
 --   1. compra_correcciones (auditoría de correcciones de ESA compra)
---   2. compras.gasto_id → NULL, luego gasto_cuotas + gastos del gasto_id
---   3. movimientos_stock con compra_id (el stock es SUM(movimientos) →
+--   2. compra_items + movimientos_stock (el stock es SUM(movimientos) →
 --      al borrar las entradas el stock se corrige solo)
---   4. compra_items
---   5. compras
+--   3. compras — la fila se borra ANTES que el gasto porque el CHECK
+--      compras_estado_gasto_coherencia exige gasto_id NOT NULL en
+--      'recibida': no se puede poner NULL, hay que eliminar la fila.
+--   4. gasto_cuotas + gastos del gasto_id (pagos dejan de contar)
 --
 -- SECURITY DEFINER porque gastos / gasto_cuotas / compras no tienen policy
 -- DELETE (las finanzas son append-only por diseño). El gate admin +
@@ -94,11 +95,27 @@ BEGIN
       RAISE EXCEPTION
         'Esta OC tiene pagos o gastos con anulaciones registradas. No se puede borrar físicamente — revisá el caso a mano en la base.';
     END IF;
+  END IF;
 
-    -- compras.gasto_id es la FK que apunta a gastos: hay que soltarla
-    -- antes de borrar el gasto.
-    UPDATE compras SET gasto_id = NULL WHERE id = v_compra.id;
+  -- ── Hijos de compras (RESTRICT: primero los hijos, después la madre) ─
+  DELETE FROM compra_correcciones
+  WHERE compra_id = v_compra.id AND club_id = v_club_id;
 
+  DELETE FROM compra_items
+  WHERE compra_id = v_compra.id AND club_id = v_club_id;
+
+  -- stock_actual es SUM(movimientos_stock): borrar las entradas de esta
+  -- compra revierte el ingreso de stock automáticamente.
+  DELETE FROM movimientos_stock
+  WHERE compra_id = v_compra.id AND club_id = v_club_id;
+
+  -- ── La OC misma — ANTES del gasto: el CHECK
+  --    compras_estado_gasto_coherencia prohíbe gasto_id NULL en
+  --    'recibida', así que no se puede soltar la FK; se borra la fila.
+  DELETE FROM compras WHERE id = v_compra.id;
+
+  -- ── Cadena financiera (solo si la OC generó gasto) ─────────────────
+  IF v_gasto_id IS NOT NULL THEN
     -- Borra TODAS las cuotas (pagas y pendientes) y el gasto madre.
     -- Al desaparecer las filas, el libro mayor (v_movimientos_cuenta) deja
     -- de contar los pagos: "no contar" literal.
@@ -108,21 +125,6 @@ BEGIN
     DELETE FROM gastos
     WHERE id = v_gasto_id AND club_id = v_club_id;
   END IF;
-
-  -- ── Auditoría de correcciones, stock e ítems ────────────────────────
-  DELETE FROM compra_correcciones
-  WHERE compra_id = v_compra.id AND club_id = v_club_id;
-
-  -- stock_actual es SUM(movimientos_stock): borrar las entradas de esta
-  -- compra revierte el ingreso de stock automáticamente.
-  DELETE FROM movimientos_stock
-  WHERE compra_id = v_compra.id AND club_id = v_club_id;
-
-  DELETE FROM compra_items
-  WHERE compra_id = v_compra.id AND club_id = v_club_id;
-
-  -- ── La OC misma ─────────────────────────────────────────────────────
-  DELETE FROM compras WHERE id = v_compra.id;
 
   -- Snapshot para que la UI confirme qué se borró (la fila ya no existe).
   RETURN jsonb_build_object(
