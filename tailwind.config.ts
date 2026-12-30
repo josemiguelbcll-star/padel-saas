@@ -74,6 +74,22 @@ const config: Config = {
             foreground: 'hsl(var(--estado-cancelada-foreground) / <alpha-value>)',
           },
         },
+        // App del jugador, tema "cancha de noche". Valores en
+        // src/features/player/noche/noche.css.
+        noche: {
+          fondo: 'var(--mgn-fondo)',
+          barra: 'var(--mgn-barra)',
+          panel: 'var(--mgn-panel)',
+          boton: 'var(--mgn-boton)',
+          suave: 'var(--mgn-suave)',
+          texto: 'var(--mgn-texto)',
+          tenue: 'var(--mgn-tenue)',
+          lima: 'var(--mgn-lima)',
+          azul: 'var(--mgn-azul)',
+          verde: 'var(--mgn-verde)',
+          ambar: 'var(--mgn-ambar)',
+          alerta: 'var(--mgn-alerta)',
+        },
         // Bloques de CLASE en la grilla (violeta). Distinto del set de
         // estados de reserva — las clases conceptualmente no son reservas.
         clase: {

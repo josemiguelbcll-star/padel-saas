@@ -640,6 +640,7 @@ export function ClubProfilePage({
   slugProp,
   onBack,
   onReservaCreada,
+  onElegirTurno,
   initialFechaProp,
   initialHoraProp,
   initialDeporteProp,
@@ -647,6 +648,8 @@ export function ClubProfilePage({
   slugProp?:        string;
   onBack?:          () => void;
   onReservaCreada?: () => void;
+  /** App del jugador: el turno se paga en su propia pantalla. */
+  onElegirTurno?:   (fecha: string, slot: BookingSlot) => void;
   initialFechaProp?: string;
   initialHoraProp?: string;
   initialDeporteProp?: string;
@@ -1087,7 +1090,7 @@ export function ClubProfilePage({
                 fromPlayer={fromPlayer}
                 fecha={fecha}
                 selectedHour={selectedHour}
-                onReservar={setBookingSlot}
+                onReservar={onElegirTurno ? (slot) => onElegirTurno(fecha, slot) : setBookingSlot}
               />
             ))}
           </div>

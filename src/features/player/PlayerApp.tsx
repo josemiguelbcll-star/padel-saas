@@ -1,107 +1,86 @@
 import './player.css';
-import { useState, useEffect } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import './noche/noche.css';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { PlayerSessionProvider, usePlayerSession } from './auth/PlayerSessionProvider';
-import { useMyReservas } from './hooks/useMyReservas';
 import { PlayerLoginPage } from './auth/PlayerLoginPage';
 import { PlayerOnboarding } from './auth/PlayerOnboarding';
-import { HomeTab } from './tabs/HomeTab';
-import { ExplorarTab } from './tabs/ExplorarTab';
-import { JugarTab } from './tabs/JugarTab';
-import { PartidosTab } from './tabs/PartidosTab';
-import { PerfilTab } from './tabs/PerfilTab';
 import { ClubProfilePage } from '@/features/landing';
-import { NotificationsBell } from './components/NotificationsDialog';
 import { initNotificationsService } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { Capacitor } from '@capacitor/core';
+import { useNotificaciones } from './hooks/useNotificaciones';
+import { usePendientes } from './noche/hooks/usePendientes';
+import { BarraInferior, Icono, Logo, type Seccion } from './noche/ui';
+import { InicioPantalla } from './noche/pantallas/InicioPantalla';
+import { ReservarPantalla } from './noche/pantallas/ReservarPantalla';
+import { PagarPantalla } from './noche/pantallas/PagarPantalla';
+import { ArmarPantalla } from './noche/pantallas/ArmarPantalla';
+import { CLAVE_INVITACION, InvitacionPantalla } from './noche/pantallas/InvitacionPantalla';
+import { PartidosPantalla } from './noche/pantallas/PartidosPantalla';
+import { AbiertosPantalla } from './noche/pantallas/AbiertosPantalla';
+import { AvisosPantalla } from './noche/pantallas/AvisosPantalla';
+import { PerfilPantalla } from './noche/pantallas/PerfilPantalla';
 
-type PlayerTab = 'home' | 'reservar' | 'jugar' | 'partidos' | 'perfil';
-
-// Badge Jugar: 0 hasta que el módulo de partidos tenga backend real
-const JUGAR_BADGE = 0;
-
-const NAV_ITEMS: { id: PlayerTab; label: string; icon: JSX.Element }[] = [
-  {
-    id: 'home',
-    label: 'Inicio',
-    icon: (
-      <svg width={22} height={22} viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-        <polyline points="9 22 9 12 15 12 15 22" />
-      </svg>
-    ),
-  },
-  {
-    id: 'reservar',
-    label: 'Reservar',
-    icon: (
-      /* Icono: lupa + cancha (search) */
-      <svg width={22} height={22} viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="11" cy="11" r="8" />
-        <line x1="21" y1="21" x2="16.65" y2="16.65" />
-      </svg>
-    ),
-  },
-  {
-    id: 'jugar',
-    label: 'Jugar',
-    icon: (
-      /* Icono: dos personas (comunidad) */
-      <svg width={22} height={22} viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-      </svg>
-    ),
-  },
-  {
-    id: 'partidos',
-    label: 'Partidos',
-    icon: (
-      /* Icono: calendario */
-      <svg width={22} height={22} viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-        <line x1="16" y1="2" x2="16" y2="6" />
-        <line x1="8" y1="2" x2="8" y2="6" />
-        <line x1="3" y1="10" x2="21" y2="10" />
-      </svg>
-    ),
-  },
-  {
-    id: 'perfil',
-    label: 'Perfil',
-    icon: (
-      <svg width={22} height={22} viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-        <circle cx="12" cy="7" r="4" />
-      </svg>
-    ),
-  },
-];
-
-const TAB_TITLE: Record<PlayerTab, string> = {
-  home:     'Tu comunidad de pádel',
-  reservar: 'Explorar canchas',
-  jugar:    'Buscar partido',
-  partidos: 'Mis partidos',
-  perfil:   'Mi perfil',
+/** Links viejos (?tab=…) que siguen dando vueltas en avisos y mails. */
+const RUTA_DE_TAB: Record<string, string> = {
+  home: '/player', reservar: '/player/reservar', jugar: '/player/abiertos', partidos: '/player/partidos', perfil: '/player/perfil',
 };
 
+function Marco({ children }: { children: ReactNode }) {
+  return <div className="mgn-marco"><div className="mgn">{children}</div></div>;
+}
+
 function PlayerAppContent() {
-  const location = useLocation();
+  const { phase, login, completeOnboarding } = usePlayerSession();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { phase, login, completeOnboarding, logout, isClubAdmin, clubNombre } = usePlayerSession();
-  const { proximas, historial, isLoading: isLoadingReservas, reload } = useMyReservas();
-  const [tab, setTab] = useState<PlayerTab>('home');
-  const [selectedClub, setSelectedClub] = useState<{ slug: string; fecha?: string; hora?: string; deporte?: string } | null>(null);
+  const [ingresar, setIngresar] = useState(false);
+  const enInvitacion = pathname.startsWith('/player/invitacion/');
+
+  // Volvió de crear la cuenta: retoma la invitación que estaba mirando.
+  useEffect(() => {
+    if (phase !== 'app' || enInvitacion) return;
+    const token = localStorage.getItem(CLAVE_INVITACION);
+    if (!token) return;
+    localStorage.removeItem(CLAVE_INVITACION);
+    navigate(`/player/invitacion/${token}`, { replace: true });
+  }, [phase, enInvitacion, navigate]);
+
+  if (phase === 'loading') {
+    return (
+      <Marco>
+        <div className="flex flex-1 flex-col items-center justify-center gap-4" role="status" aria-label="Cargando"><Logo /></div>
+      </Marco>
+    );
+  }
+  // La invitación se ve sin cuenta: recién se pide al aceptar.
+  if (enInvitacion && (phase === 'app' || !ingresar)) {
+    return (
+      <Marco>
+        <Routes><Route path="invitacion/:token" element={<InvitacionPantalla conSesion={phase === 'app'} onIngresar={() => setIngresar(true)} />} /></Routes>
+      </Marco>
+    );
+  }
+  if (phase === 'auth') {
+    return <div className="mg-player-shell"><div className="mg-player"><PlayerLoginPage onLogin={login} /></div></div>;
+  }
+  if (phase === 'onboarding') {
+    return <div className="mg-player-shell"><div className="mg-player"><PlayerOnboarding onComplete={completeOnboarding} /></div></div>;
+  }
+  return <Marco><AppConSesion /></Marco>;
+}
+
+function AppConSesion() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { logout, isClubAdmin, clubNombre } = usePlayerSession();
+  const { unreadCount } = useNotificaciones();
+  const pendientes = usePendientes();
   const [notification, setNotification] = useState<string | null>(null);
+  const reload = () => { void queryClient.invalidateQueries({ queryKey: ['my-reservas'] }); };
 
   const [searchParams, setSearchParams] = useSearchParams();
   const paymentStatus = searchParams.get('payment_status') || searchParams.get('status') || searchParams.get('collection_status');
@@ -111,6 +90,7 @@ function PlayerAppContent() {
   useEffect(() => {
     if (paymentStatus === 'approved' && reservaId && paymentId) {
       setNotification('Confirmando tu pago de seña en Mercado Pago...');
+      let confirmado = false;
       void (async () => {
         try {
           const apiUrl = Capacitor.isNativePlatform()
@@ -128,6 +108,7 @@ function PlayerAppContent() {
           if (data.success) {
             setNotification(data.message || 'Seña acreditada. Tu turno está confirmado.');
             reload();
+            confirmado = true;
           } else {
             setNotification(data.message || data.error || 'El pago sigue pendiente de verificación.');
           }
@@ -147,7 +128,9 @@ function PlayerAppContent() {
           newParams.delete('site_id');
           newParams.delete('processing_mode');
           newParams.delete('merchant_account_id');
-          setSearchParams(newParams, { replace: true });
+          // Con la seña acreditada, lo que sigue es armar el equipo.
+          if (confirmado) navigate(`/player/armar/${reservaId}`, { replace: true });
+          else setSearchParams(newParams, { replace: true });
         }
       })();
     } else if (paymentStatus && paymentStatus !== 'approved') {
@@ -169,266 +152,77 @@ function PlayerAppContent() {
   }, [paymentStatus, reservaId, paymentId]);
 
   useEffect(() => {
-    const tabParam = searchParams.get('tab');
-    if (tabParam === 'reservar' || tabParam === 'jugar' || tabParam === 'partidos' || tabParam === 'perfil' || tabParam === 'home') {
-      setTab(tabParam);
-      return;
-    }
-
-    const pathParts = location.pathname.replace(/\/+$/, '').split('/').slice(2);
-    const first = pathParts[0] ?? '';
-    if (first === 'reservar') {
-      setTab('reservar');
-      return;
-    }
-    if (first === 'jugar') {
-      setTab('jugar');
-      return;
-    }
-    if (first === 'partidos') {
-      setTab('partidos');
-      return;
-    }
-    if (first === 'perfil') {
-      setTab('perfil');
-      return;
-    }
-    if (first === '' || first === '/') {
-      setTab('home');
-    }
-  }, [location.pathname, searchParams]);
-
-  useEffect(() => {
     if (!notification) return;
     const timeout = window.setTimeout(() => setNotification(null), 5000);
     return () => window.clearTimeout(timeout);
   }, [notification]);
 
   useEffect(() => {
-    if (phase === 'app') {
-      void (async () => {
-        try {
-          const { data: { session } } = await supabase.auth.getSession();
-          if (session?.user) {
-            const { data: jugadorApp } = await supabase
-              .from('jugadores_app')
-              .select('id')
-              .eq('auth_user_id', session.user.id)
-              .maybeSingle();
+    void (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          const { data: jugadorApp } = await supabase
+            .from('jugadores_app')
+            .select('id')
+            .eq('auth_user_id', session.user.id)
+            .maybeSingle();
 
-            await initNotificationsService(session.user.id, jugadorApp?.id);
-          }
-        } catch (err) {
-          console.warn('[PlayerApp] Error inicializando servicio de notificaciones:', err);
+          await initNotificationsService(session.user.id, jugadorApp?.id);
         }
-      })();
-    }
-  }, [phase]);
+      } catch (err) {
+        console.warn('[PlayerApp] Error inicializando servicio de notificaciones:', err);
+      }
+    })();
+  }, []);
 
-  // ── Splash ────────────────────────────────────────────────────
-  if (phase === 'loading') {
-    return (
-      <div className="mg-player-shell">
-        <div style={{
-          width: '100%', height: '100dvh',
-          background: '#0B1F4D',
-          display: 'flex', flexDirection: 'column',
-          alignItems: 'center', justifyContent: 'center', gap: 8,
-        }}>
-          <span style={{ fontFamily: 'Poppins, sans-serif', fontWeight: 800, fontSize: 32, color: '#fff', lineHeight: 1 }}>
-            MatchGo
-          </span>
-          <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)' }}>Cargando...</span>
-        </div>
-      </div>
-    );
-  }
+  const tab = searchParams.get('tab');
+  if (tab) return <Navigate to={RUTA_DE_TAB[tab] ?? '/player'} replace />;
 
-  if (phase === 'auth') {
-    return (
-      <div className="mg-player-shell">
-        <div className="mg-player">
-          <PlayerLoginPage onLogin={login} />
-        </div>
-      </div>
-    );
-  }
-  if (phase === 'onboarding') {
-    return (
-      <div className="mg-player-shell">
-        <div className="mg-player">
-          <PlayerOnboarding onComplete={completeOnboarding} />
-        </div>
-      </div>
-    );
-  }
+  const ruta = pathname.replace(/^\/player\/?/, '').replace(/\/+$/, '');
+  const activa: Seccion | null = ruta === '' ? 'inicio'
+    : ruta === 'partidos' || ruta === 'abiertos' ? 'partidos'
+    : ruta === 'avisos' ? 'avisos' : ruta === 'perfil' ? 'perfil' : null;
 
   return (
-    <div className="mg-player-shell">
-    <div className="mg-player">
-
-      {/* ── Banner Modo Jugador para Administrador de Club ─────── */}
-      {isClubAdmin && !selectedClub && (
-        <div style={{
-          background: 'linear-gradient(90deg, #0B1F4D 0%, #17326D 100%)',
-          color: '#ffffff',
-          padding: '8px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          fontSize: 12,
-          borderBottom: '1px solid rgba(255,255,255,0.15)',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-            <span style={{ fontSize: 14 }}>🎾</span>
-            <span style={{ color: 'rgba(255,255,255,0.85)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              Modo jugador · <strong style={{ color: '#1A9B73' }}>{clubNombre || 'Administrador'}</strong>
-            </span>
-          </div>
-          <button
-            onClick={() => navigate('/app')}
-            style={{
-              background: '#1A9B73',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: 20,
-              padding: '4px 12px',
-              fontSize: 11,
-              fontWeight: 700,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-              boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
-            }}
-          >
-            Volver al Software →
-          </button>
-        </div>
-      )}
-
-      {/* ── Topbar ─────────────────────────────────────────────── */}
-      {!selectedClub && (
-        <div className="mgp-topbar">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-            <div>
-              <strong style={{ fontFamily: 'Poppins, sans-serif', fontSize: 18 }}>MatchGo</strong>
-              <div className="mgp-topbar-sub">{TAB_TITLE[tab]}</div>
-            </div>
-            <NotificationsBell />
-          </div>
-        </div>
-      )}
-
+    <>
       {notification && (
-        <div style={{
-          background: '#DBEAFE',
-          border: '1px solid #BFDBFE',
-          color: '#1D4ED8',
-          padding: '12px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          margin: '12px 16px 0',
-          borderRadius: 16,
-          fontSize: 14,
-        }}>
-          <span>{notification}</span>
-          <button
-            onClick={() => setNotification(null)}
-            style={{
-              border: 'none',
-              background: 'transparent',
-              color: '#2563EB',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >Cerrar</button>
+        <div role="status" className="absolute inset-x-4 top-4 z-50 flex items-center gap-3 rounded-2xl bg-noche-texto px-4 py-3 text-[15px] font-semibold text-noche-fondo" style={{ marginTop: 'env(safe-area-inset-top)' }}>
+          <span className="flex-1">{notification}</span>
+          <button type="button" aria-label="Cerrar" onClick={() => setNotification(null)} className="flex h-9 w-9 items-center justify-center"><Icono n="cruz" size={18} /></button>
         </div>
       )}
+      <Routes>
+        <Route index element={<InicioPantalla />} />
+        <Route path="reservar" element={<ReservarPantalla />} />
+        <Route path="pagar" element={<PagarPantalla />} />
+        <Route path="club/:slug" element={<ClubDesdeLaApp />} />
+        <Route path="armar/:id" element={<ArmarPantalla />} />
+        <Route path="partidos" element={<PartidosPantalla />} />
+        <Route path="abiertos" element={<AbiertosPantalla />} />
+        <Route path="avisos" element={<AvisosPantalla pendientes={pendientes} />} />
+        <Route path="perfil" element={<PerfilPantalla esAdmin={isClubAdmin} clubNombre={clubNombre} onSalir={() => { navigate('/player'); void logout(); }} />} />
+        <Route path="jugar" element={<Navigate to="/player/abiertos" replace />} />
+        <Route path="*" element={<Navigate to="/player" replace />} />
+      </Routes>
+      {activa && <BarraInferior activa={activa} avisos={activa === 'avisos' ? 0 : Math.max(unreadCount, pendientes.length)} />}
+    </>
+  );
+}
 
-      {/* ── Contenido ──────────────────────────────────────────── */}
-      <div className="mgp-content">
-        {selectedClub ? (
-          <div className="mgp-tab-wrapper" style={{ padding: 0 }}>
-            <ClubProfilePage
-              slugProp={selectedClub.slug}
-              initialFechaProp={selectedClub.fecha}
-              initialHoraProp={selectedClub.hora}
-              initialDeporteProp={selectedClub.deporte}
-              onBack={() => setSelectedClub(null)}
-              onReservaCreada={() => {
-                setSelectedClub(null);
-                setTab('partidos');
-                setNotification('¡Reserva creada! Acá podés ver si ya está confirmada.');
-                // Recargar reservas para mostrar la nueva
-                reload();
-              }}
-            />
-          </div>
-        ) : (
-          <>
-            <div className="mgp-tab-wrapper" style={{ display: tab === 'home' ? 'block' : 'none' }}>
-              <HomeTab
-                onGoReservar={() => { navigate('/player/reservar'); setTab('reservar'); }}
-                onGoJugar={() => { navigate('/player/jugar'); setTab('jugar'); }}
-                onGoPartidos={() => { navigate('/player/partidos'); setTab('partidos'); }}
-                proximaReserva={proximas[0] ?? null}
-              />
-            </div>
-            <div className="mgp-tab-wrapper" style={{ display: tab === 'reservar' ? 'block' : 'none', padding: 0 }}>
-              <ExplorarTab
-                onSelectClub={(slug, fecha, hora, deporte) => {
-                  setSelectedClub({ slug, fecha, hora, deporte });
-                }}
-              />
-            </div>
-            <div className="mgp-tab-wrapper" style={{ display: tab === 'jugar' ? 'block' : 'none' }}>
-              <JugarTab />
-            </div>
-            <div className="mgp-tab-wrapper" style={{ display: tab === 'partidos' ? 'block' : 'none' }}>
-              <PartidosTab
-                proximas={proximas}
-                historial={historial}
-                isLoading={isLoadingReservas}
-              />
-            </div>
-            <div className="mgp-tab-wrapper" style={{ display: tab === 'perfil' ? 'block' : 'none', background: '#F8F9FC', padding: 0 }}>
-              <PerfilTab
-                onLogout={() => { navigate('/player'); setTab('home'); void logout(); }}
-                proximas={proximas}
-                historial={historial}
-                isLoadingReservas={isLoadingReservas}
-                isClubAdmin={isClubAdmin}
-                clubNombre={clubNombre}
-              />
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* ── Bottom nav ─────────────────────────────────────────── */}
-      <nav className="mgp-bottomnav">
-        {NAV_ITEMS.map((item) => (
-          <button
-            key={item.id}
-            className={`mgp-tab${tab === item.id ? ' active' : ''}`}
-            onClick={() => {
-              setSelectedClub(null);
-              setTab(item.id);
-              navigate(item.id === 'home' ? '/player' : `/player/${item.id}`);
-            }}
-          >
-            {/* Badge en Jugar: partidos disponibles */}
-            {item.id === 'jugar' && JUGAR_BADGE > 0 && (
-              <span className="mgp-tab-badge">{JUGAR_BADGE}</span>
-            )}
-            <span className="mgp-tab-icon">{item.icon}</span>
-            <span className="mgp-tab-label">{item.label}</span>
-          </button>
-        ))}
-      </nav>
-    </div>
+/** Ficha pública del club; el turno elegido sigue en la pantalla de pago. */
+function ClubDesdeLaApp() {
+  const { slug = '' } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  return (
+    <div className="mgn-desliza flex-1 bg-white text-slate-900" style={{ colorScheme: 'light' }}>
+      <ClubProfilePage
+        slugProp={slug}
+        initialFechaProp={params.get('fecha') ?? undefined}
+        onBack={() => navigate(-1)}
+        onElegirTurno={(fecha, t) => navigate(`/player/pagar?club=${slug}&fecha=${fecha}&hora=${t.hora_inicio}&cancha=${t.cancha_id}&dur=${t.duracion_min}`)}
+      />
     </div>
   );
 }

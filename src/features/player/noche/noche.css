@@ -1,0 +1,49 @@
+/* App del jugador — tema "cancha de noche". Único lugar con los colores. */
+.mgn {
+  --mgn-fondo: #07122e;
+  --mgn-barra: #0c1a3d;
+  --mgn-panel: #14264f;
+  --mgn-boton: #22397a;
+  --mgn-suave: #2b437f;
+  --mgn-texto: #f4f7ff;
+  --mgn-tenue: #b4c2e3;
+  --mgn-lima: #d9f23b;
+  --mgn-azul: #1f5bd8;
+  --mgn-verde: #39c54a;
+  --mgn-ambar: #ffc65c;
+  --mgn-alerta: #ff9c85;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 430px;
+  height: 100dvh;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--mgn-fondo);
+  color: var(--mgn-texto);
+  font-family: 'Inter', sans-serif;
+  color-scheme: dark;
+}
+.mgn-marco { min-height: 100dvh; background: #050c20; }
+.mgn-titulo { font-family: 'Poppins', sans-serif; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+.mgn-desliza { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.mgn-fila { display: flex; overflow-x: auto; scrollbar-width: none; }
+.mgn-fila::-webkit-scrollbar { display: none; }
+.mgn :focus-visible { outline: 3px solid var(--mgn-lima); outline-offset: 2px; }
+.mgn-campo:focus-within { outline: 3px solid var(--mgn-lima); outline-offset: 2px; }
+.mgn .mgn-campo input:focus-visible { outline: none; }
+.mgn button:disabled { opacity: 0.55; }
+
+/* Velos sobre las fotos: mantienen legible el texto. */
+.mgn-velo-inicio { background: linear-gradient(180deg, rgba(7,18,46,.78) 0%, rgba(7,18,46,.12) 30%, rgba(7,18,46,.72) 62%, var(--mgn-fondo) 100%); }
+.mgn-velo-pie { background: linear-gradient(180deg, rgba(7,18,46,.35) 0%, rgba(7,18,46,.55) 45%, var(--mgn-fondo) 100%); }
+.mgn-velo-panel { background: linear-gradient(180deg, rgba(20,38,79,0) 20%, var(--mgn-panel) 100%); }
+.mgn-velo-invita { background: linear-gradient(180deg, rgba(7,18,46,.7) 0%, rgba(7,18,46,.15) 24%, rgba(7,18,46,.35) 42%, var(--mgn-fondo) 72%); }
+
+.mgn-espera { background: var(--mgn-panel); animation: mgn-espera 1.2s ease-in-out infinite alternate; }
+@keyframes mgn-espera { to { opacity: .55; } }
+.mgn-entra { animation: mgn-entra .28s ease-out; }
+@keyframes mgn-entra { from { transform: scale(.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mgn-espera, .mgn-entra { animation: none; } }
