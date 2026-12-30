@@ -78,7 +78,9 @@ export default async function handler(req: any, res: any) {
   const supabase = createClient(supabaseUrl, serviceKey);
 
   // Registrar el evento crudo (auditoría). x_request_id único → los reintentos
-  // de MP con el mismo request id se responden 200 sin reprocesar.
+  // de MP con el mismo request id se responden 200 sin reprocesar, salvo que el
+  // intento anterior haya fallado (procesado = false): ahí se vuelve a intentar.
+  // Registrar el pago dos veces no es posible: es idempotente por payment id.
   const webhookSecret = env.MP_WEBHOOK_SECRET;
   const firmaValida = webhookSecret
     ? firmaWebhookValida(req, paymentId, webhookSecret)
@@ -102,9 +104,18 @@ export default async function handler(req: any, res: any) {
     if (eventoError) {
       // Duplicado por x_request_id u otro conflicto: MP está reintentando.
       if (eventoError.code === '23505') {
-        return res.status(200).json({ received: true, duplicate: true });
+        const { data: previo } = await supabase
+          .from('mp_webhook_eventos')
+          .select('id, procesado')
+          .eq('x_request_id', xRequestId)
+          .maybeSingle();
+        if (previo?.procesado) {
+          return res.status(200).json({ received: true, duplicate: true });
+        }
+        eventoId = previo?.id ?? null;
+      } else {
+        console.warn('[mercadopago-webhook] No se pudo registrar el evento:', eventoError.message);
       }
-      console.warn('[mercadopago-webhook] No se pudo registrar el evento:', eventoError.message);
     } else {
       eventoId = evento?.id ?? null;
     }

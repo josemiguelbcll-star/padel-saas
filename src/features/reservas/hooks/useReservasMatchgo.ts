@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Capacitor } from '@capacitor/core';
 import { supabase } from '@/lib/supabase';
 import { mapPostgrestError } from '@/lib/dbErrors';
+import { firmarComprobantes } from '@/lib/comprobantes';
 import type { Reserva } from '@/types/database';
 import { useSession } from '@/features/auth/useSession';
 import { RESERVAS_QUERY_KEY_BASE } from './useReservasDelDia';
@@ -18,16 +19,8 @@ export interface ReservaComprobante {
   storage_path: string;
   mime_type: string | null;
   creado_en: string;
-  /** URL pública del archivo en el bucket `comprobantes-pagos`. */
+  /** Link temporal al archivo en el bucket privado `comprobantes-pagos`. */
   url: string;
-}
-
-/** URL pública de un comprobante a partir de su path interno. */
-export function comprobanteUrl(storagePath: string): string {
-  const { data } = supabase.storage
-    .from('comprobantes-pagos')
-    .getPublicUrl(storagePath);
-  return data.publicUrl;
 }
 
 /**
@@ -110,10 +103,7 @@ export function useComprobantesMatchgo(reservaIds: number[]) {
         .in('reserva_id', reservaIds)
         .order('creado_en', { ascending: true });
       if (error) throw new Error(mapPostgrestError(error));
-      return ((data ?? []) as Omit<ReservaComprobante, 'url'>[]).map((c) => ({
-        ...c,
-        url: comprobanteUrl(c.storage_path),
-      }));
+      return firmarComprobantes((data ?? []) as Omit<ReservaComprobante, 'url'>[]);
     },
   });
 }

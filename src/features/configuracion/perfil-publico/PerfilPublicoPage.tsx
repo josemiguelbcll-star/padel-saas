@@ -144,9 +144,14 @@ export function PerfilPublicoPage() {
     if (!club?.id) return;
     setConnectingMP(true);
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Tu sesión venció. Volvé a iniciar sesión.');
       const response = await fetch('/api/mercadopago-oauth-url', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
         body: JSON.stringify({
           club_id: club.id,
           origin: window.location.origin,

@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { leerStateMp } from './_lib/mpOauthState.js';
 
 // Vercel serverless function (Node.js runtime)
 export default async function handler(req: any, res: any) {
@@ -9,17 +10,14 @@ export default async function handler(req: any, res: any) {
     return res.status(400).send('Falta el parámetro de estado (state)');
   }
 
-  let clubId = '';
-  let origin = '';
-
-  try {
-    const decoded = JSON.parse(Buffer.from(state, 'base64').toString('utf-8'));
-    clubId = decoded.club_id;
-    origin = decoded.origin;
-  } catch (err) {
-    console.error('[mercadopago-oauth] Error decodificando state:', err);
-    return res.status(400).send('El estado (state) no es válido');
+  const stateValido = process.env.MP_CLIENT_SECRET
+    ? leerStateMp(String(state), process.env.MP_CLIENT_SECRET)
+    : null;
+  if (!stateValido) {
+    return res.status(400).send('El enlace de conexión no es válido o venció. Volvé a MatchGo y tocá Conectar otra vez.');
   }
+  const clubId = stateValido.club_id;
+  const origin = stateValido.origin;
 
   if (mpError || !code) {
     console.error('[mercadopago-oauth] Error en callback de Mercado Pago:', mpError);

@@ -126,7 +126,7 @@ function PlayerAppContent() {
           });
           const data = await response.json();
           if (data.success) {
-            setNotification(data.message || 'Seña acreditada. El club debe confirmar el turno.');
+            setNotification(data.message || 'Seña acreditada. Tu turno está confirmado.');
             reload();
           } else {
             setNotification(data.message || data.error || 'El pago sigue pendiente de verificación.');
@@ -360,7 +360,7 @@ function PlayerAppContent() {
               onReservaCreada={() => {
                 setSelectedClub(null);
                 setTab('partidos');
-                setNotification('¡Pre-reserva realizada! Recordá enviar la seña para confirmar tu turno.');
+                setNotification('¡Reserva creada! Acá podés ver si ya está confirmada.');
                 // Recargar reservas para mostrar la nueva
                 reload();
               }}

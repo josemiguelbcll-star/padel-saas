@@ -14,10 +14,11 @@ export interface ReservaAppConfirmada {
   monto_sena:      number;
   cbu_alias:       string | null;
   nombre_banco:    string | null;
-  instagram:       string | null;
-  sena_porcentaje: number;
-  sena_tipo?:      'porcentaje' | 'fijo';
-  sena_valor?:     number;
+  club_instagram:  string | null;
+  /** true = el club no pide seña y el turno ya quedó confirmado. */
+  confirmada?:     boolean;
+  /** Hasta cuándo se guarda la cancha esperando la seña. */
+  vence_en?:       string | null;
 }
 
 export function useReservarDesdeApp() {

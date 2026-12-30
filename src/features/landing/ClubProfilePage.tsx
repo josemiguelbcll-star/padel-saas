@@ -11,6 +11,7 @@ import { useDisponibilidadClub, type SlotDisponible } from './hooks/useDisponibi
 import { useReservarDesdeApp, type ReservaAppConfirmada } from './hooks/useReservarDesdeApp';
 import { detectarDeporte, obtenerInfoDeporte } from '@/lib/deportes';
 import { supabase } from '@/lib/supabase';
+import { useComprobantesReserva } from '@/features/player/hooks/useComprobantesReserva';
 import { ClubPublicaciones } from '@/features/player/components/ClubPublicaciones';
 
 import { diferenciaMinutos } from '@/features/reservas/utils/horaUtils';
@@ -78,6 +79,21 @@ function BookingBottomSheet({ slot, fecha, club, onClose, onReservaCreada }: Boo
   );
   const [redirectingMP, setRedirectingMP] = useState(false);
   const [aliasCopiado, setAliasCopiado] = useState(false);
+  // null = todavía no sabemos. La regla vive en la base (fn_calcular_sena).
+  const [pideSena, setPideSena] = useState<boolean | null>(null);
+  const { comprobantes, subir: subirComprobante } = useComprobantesReserva(
+    result && !result.confirmada && metodoPago === 'transferencia' ? result.reserva_id : null,
+  );
+
+  useEffect(() => {
+    let vigente = true;
+    void supabase
+      .rpc('fn_calcular_sena', { p_cancha_id: slot.cancha_id, p_monto_total: 100 })
+      .then(({ data, error: senaError }) => {
+        if (vigente) setPideSena(senaError ? true : Number(data) > 0);
+      });
+    return () => { vigente = false; };
+  }, [slot.cancha_id]);
 
   async function pagarConMercadoPago(reservaId: number) {
     setRedirectingMP(true);
@@ -160,7 +176,7 @@ function BookingBottomSheet({ slot, fecha, club, onClose, onReservaCreada }: Boo
     if (res) {
       setResult(res);
       void avisarAlClub(res.reserva_id);
-      if (metodoPago === 'mercadopago') {
+      if (metodoPago === 'mercadopago' && !res.confirmada) {
         await pagarConMercadoPago(res.reserva_id);
       }
     }
@@ -219,7 +235,12 @@ function BookingBottomSheet({ slot, fecha, club, onClose, onReservaCreada }: Boo
            
 
             {/* Selector de método de pago si Mercado Pago está habilitado */}
-            {club.mercadopago_habilitado && (
+            {pideSena === false && (
+              <div className="mb-5 rounded-xl bg-green-50 px-4 py-3 text-sm font-medium text-green-800">
+                Este club no pide seña. Tu turno queda confirmado al reservar.
+              </div>
+            )}
+            {pideSena && club.mercadopago_habilitado && (
               <div className="mb-5 space-y-2">
                 <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block">
                   Método de pago de seña
@@ -266,13 +287,13 @@ function BookingBottomSheet({ slot, fecha, club, onClose, onReservaCreada }: Boo
 
             <button
               onClick={handleConfirmar}
-              disabled={isLoading}
+              disabled={isLoading || pideSena === null}
               className="flex w-full items-center justify-center gap-2 rounded-3xl bg-[#0B1F4D] py-5 text-lg font-extrabold text-white transition active:scale-[0.98] disabled:opacity-60"
               style={{ minHeight: '56px' }}
             >
               {isLoading
                 ? <><div className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />Reservando...</>
-                : metodoPago === 'mercadopago' ? 'Pre-reservar y pagar →' : 'Reservar ahora →'}
+                : pideSena && metodoPago === 'mercadopago' ? 'Pre-reservar y pagar →' : 'Reservar ahora →'}
             </button>
           </div>
         ) : (
@@ -286,7 +307,7 @@ function BookingBottomSheet({ slot, fecha, club, onClose, onReservaCreada }: Boo
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
               </div>
-              <h2 className="text-lg font-black text-gray-900">¡Pre-reserva realizada!</h2>
+              <h2 className="text-lg font-black text-gray-900">{result.confirmada ? '¡Turno confirmado!' : '¡Pre-reserva realizada!'}</h2>
               <p className="text-sm text-gray-500">
                 {result.cancha_nombre} · {formatFechaBooking(result.fecha)} · {formatTime(result.hora_inicio)}
               </p>
@@ -299,16 +320,25 @@ function BookingBottomSheet({ slot, fecha, club, onClose, onReservaCreada }: Boo
                 <span className="text-gray-500">Total del turno</span>
                 <span className="font-bold text-gray-900">${result.monto_total.toLocaleString('es-AR')}</span>
               </div>
-              <div className="mt-2 flex justify-between text-sm">
-                <span className="text-gray-500">
-                  {result.sena_tipo === 'fijo' ? 'Seña (Monto fijo)' : `Seña (${result.sena_porcentaje}%)`}
-                </span>
-                <span className="font-black text-[#0B1F4D]">${result.monto_sena.toLocaleString('es-AR')}</span>
-              </div>
+              {!result.confirmada && (
+                <div className="mt-2 flex justify-between text-sm">
+                  <span className="text-gray-500">Seña</span>
+                  <span className="font-black text-[#0B1F4D]">${result.monto_sena.toLocaleString('es-AR')}</span>
+                </div>
+              )}
             </div>
 
             {/* Instrucciones de pago */}
-            {metodoPago === 'mercadopago' ? (
+            {localError && (
+              <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+                {localError}
+              </div>
+            )}
+            {result.confirmada ? (
+              <div className="mb-5 rounded-2xl bg-green-50 p-4 text-center text-sm font-semibold text-green-800">
+                No tenés que pagar seña. El total se paga en el club.
+              </div>
+            ) : metodoPago === 'mercadopago' ? (
               <div className="mb-5 rounded-2xl border-2 border-green-200 bg-green-50 p-4 text-center">
                 <p className="text-sm font-semibold text-green-800 mb-3">
                   {redirectingMP 
@@ -373,16 +403,10 @@ function BookingBottomSheet({ slot, fecha, club, onClose, onReservaCreada }: Boo
                           )}
                         </button>
                       </div>
-                      {result.instagram && (
-                        <p className="mt-2 text-xs text-gray-500">
-                          Enviá el comprobante por Instagram{' '}
-                          <strong>@{result.instagram.replace('@', '')}</strong>
-                        </p>
-                      )}
                     </>
-                  ) : result.instagram ? (
+                  ) : result.club_instagram ? (
                     <p className="text-sm text-gray-700">
-                      Escribinos por Instagram <strong>@{result.instagram.replace('@', '')}</strong> para coordinar el pago de la seña.
+                      Escribinos por Instagram <strong>@{result.club_instagram.replace('@', '')}</strong> para coordinar el pago de la seña.
                     </p>
                   ) : (
                     <p className="text-sm text-gray-700">
@@ -391,25 +415,43 @@ function BookingBottomSheet({ slot, fecha, club, onClose, onReservaCreada }: Boo
                   )}
                 </div>
 
-                {club.mercadopago_habilitado && (
-                  <div className="rounded-2xl border-2 border-green-200 bg-green-50 p-4 text-center">
-                    <p className="text-sm font-semibold text-green-800 mb-3">
-                      ¿Preferís pagar online? Podés pagar la seña de forma segura con Mercado Pago.
+                <div className="rounded-2xl border-2 border-dashed border-gray-300 p-4">
+                  <p className="text-sm font-bold text-[#0B1F4D]">Subí el comprobante</p>
+                  {comprobantes.length > 0 ? (
+                    <p className="mt-1 text-sm font-medium text-green-700">
+                      Comprobante enviado. El club lo revisa y te avisamos cuando confirme el turno.
                     </p>
-                    {redirectingMP ? (
-                      <div className="flex justify-center py-4">
-                        <div className="h-8 w-8 animate-spin rounded-full border-4 border-green-200 border-t-green-600" />
-                      </div>
-                    ) : (
-                      <button
-                        onClick={() => void pagarConMercadoPago(result.reserva_id)}
-                        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#009EE3] py-4 text-base font-extrabold text-white transition active:scale-[0.98]"
-                      >
-                        Pagar seña con Mercado Pago
-                      </button>
-                    )}
-                  </div>
-                )}
+                  ) : (
+                    <>
+                      <p className="mt-1 text-sm text-gray-600">
+                        {result.vence_en ? (
+                          <>
+                            Tenés tiempo hasta las{' '}
+                            <strong>{new Date(result.vence_en).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</strong>.
+                            Después el horario se libera.
+                          </>
+                        ) : 'El club lo revisa y confirma tu turno.'}
+                      </p>
+                      <label className="mt-3 flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-xl bg-[#0B1F4D] px-4 text-sm font-bold text-white">
+                        {subirComprobante.isPending ? 'Subiendo...' : 'Elegir PDF o foto'}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
+                          className="sr-only"
+                          disabled={subirComprobante.isPending}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (file) subirComprobante.mutate(file);
+                          }}
+                        />
+                      </label>
+                      {subirComprobante.error && (
+                        <p role="alert" className="mt-2 text-sm text-red-600">{subirComprobante.error.message}</p>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
             )}
 
@@ -421,7 +463,7 @@ function BookingBottomSheet({ slot, fecha, club, onClose, onReservaCreada }: Boo
                   `🏟️ Cancha: ${result.cancha_nombre}\n` +
                   `📅 Fecha: ${formatFechaBooking(result.fecha)}\n` +
                   `⏰ Horario: ${formatTime(result.hora_inicio)}\n` +
-                  `💵 Total: $${result.monto_total.toLocaleString('es-AR')} (Seña: $${result.monto_sena.toLocaleString('es-AR')})\n\n` +
+                  `💵 Total: $${result.monto_total.toLocaleString('es-AR')}${result.confirmada ? '' : ` (Seña: $${result.monto_sena.toLocaleString('es-AR')})`}\n\n` +
                   `¡Prepará la paleta!`
                 )}`}
                 target="_blank"
