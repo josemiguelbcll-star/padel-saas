@@ -139,6 +139,65 @@ function invalidarDatosDeVentas(queryClient: ReturnType<typeof useQueryClient>):
   void queryClient.invalidateQueries({ queryKey: ['inventario'] });
 }
 
+interface VentaDetalleRows {
+  items: VentaItem[];
+  pagos: VentaPago[];
+  /** Abonos previos de mesas (buffet_mesa_cobros), con id negado. */
+  abonosMesa: VentaPago[];
+}
+
+/**
+ * Trae items + pagos + abonos de mesa para un set de ventas.
+ *
+ * PostgREST corta cada respuesta en ~1000 filas: con el histórico completo
+ * (cientos de ventas × varios ítems) un solo `.in(venta_id, ...)` devolvía
+ * solo las filas más viejas y las ventas recientes se veían sin productos.
+ * Por eso se consulta por tandas de 150 ventas y se mergea.
+ */
+async function fetchVentaDetalleRows(ventaIds: number[]): Promise<VentaDetalleRows> {
+  const tandas: number[][] = [];
+  for (let i = 0; i < ventaIds.length; i += 150) {
+    tandas.push(ventaIds.slice(i, i + 150));
+  }
+
+  const enTandas = async (tabla: string, cols: string) => {
+    const resultados = await Promise.all(
+      tandas.map((tanda) =>
+        supabase.from(tabla).select(cols).in('venta_id', tanda),
+      ),
+    );
+    const filas: unknown[] = [];
+    for (const res of resultados) {
+      if (res.error) throw new Error(mapPostgrestError(res.error));
+      filas.push(...(res.data ?? []));
+    }
+    return filas;
+  };
+
+  const [items, pagos, mesaCobrosRows] = await Promise.all([
+    enTandas('venta_items', '*'),
+    enTandas('venta_pagos', '*'),
+    // 0188: los abonos previos de mesas viven en buffet_mesa_cobros —
+    // se muestran junto a los venta_pagos (saldo del cierre) para que
+    // el detalle refleje el cobro total de la venta.
+    enTandas(
+      'buffet_mesa_cobros',
+      'id, venta_id, monto, medio_pago, cuenta_id, jugador_id',
+    ),
+  ]);
+
+  // id negativo para no colisionar con venta_pagos en las keys.
+  const abonosMesa = (
+    mesaCobrosRows as Array<Omit<VentaPago, 'id'> & { id: number }>
+  ).map((c) => ({ ...c, id: -c.id }));
+
+  return {
+    items: items as unknown as VentaItem[],
+    pagos: pagos as unknown as VentaPago[],
+    abonosMesa,
+  };
+}
+
 export function HistorialVentas() {
   const { user, club } = useSession();
   const puedeGestionarVentas = getPermiso(user, 'ventas', 'editar');
@@ -237,41 +296,13 @@ export function HistorialVentas() {
       if (ventas.length === 0) return [];
 
       const ventaIds = ventas.map((venta) => venta.id);
-      const [itemsResult, pagosResult, mesaCobrosResult] = await Promise.all([
-        supabase.from('venta_items').select('*').in('venta_id', ventaIds),
-        supabase.from('venta_pagos').select('*').in('venta_id', ventaIds),
-        // 0188: los abonos previos de mesas viven en buffet_mesa_cobros —
-        // se muestran junto a los venta_pagos (saldo del cierre) para que
-        // el detalle refleje el cobro total de la venta.
-        supabase
-          .from('buffet_mesa_cobros')
-          .select('id, venta_id, monto, medio_pago, cuenta_id, jugador_id')
-          .in('venta_id', ventaIds),
-      ]);
-      if (itemsResult.error) throw new Error(mapPostgrestError(itemsResult.error));
-      if (pagosResult.error) throw new Error(mapPostgrestError(pagosResult.error));
-      if (mesaCobrosResult.error) throw new Error(mapPostgrestError(mesaCobrosResult.error));
-
-      const items = (itemsResult.data ?? []) as unknown as VentaItem[];
-      const pagos = (pagosResult.data ?? []) as unknown as VentaPago[];
-      // id negativo para no colisionar con venta_pagos en las keys.
-      const abonosMesa = (
-        (mesaCobrosResult.data ?? []) as Array<{
-          id: number;
-          venta_id: number;
-          monto: number;
-          medio_pago: string;
-          cuenta_id: number | null;
-          jugador_id: number | null;
-        }>
-      ).map((c) => ({ ...c, id: -c.id }));
+      const { items, pagos, abonosMesa } = await fetchVentaDetalleRows(ventaIds);
+      const todosLosPagos = [...pagos, ...abonosMesa];
       return ventas.map((venta) => ({
         ...venta,
         activa: venta.activa !== false,
         items: items.filter((item) => item.venta_id === venta.id),
-        pagos: [...pagos, ...abonosMesa].filter(
-          (pago) => pago.venta_id === venta.id,
-        ),
+        pagos: todosLosPagos.filter((pago) => pago.venta_id === venta.id),
       }));
     },
   });
@@ -398,30 +429,7 @@ export function HistorialVentas() {
       if (ventas.length === 0) return;
 
       const ventaIds = ventas.map((venta) => venta.id);
-      const [itemsResult, pagosResult, mesaCobrosResult] = await Promise.all([
-        supabase.from('venta_items').select('*').in('venta_id', ventaIds),
-        supabase.from('venta_pagos').select('*').in('venta_id', ventaIds),
-        supabase
-          .from('buffet_mesa_cobros')
-          .select('id, venta_id, monto, medio_pago, cuenta_id, jugador_id')
-          .in('venta_id', ventaIds),
-      ]);
-      if (itemsResult.error) throw new Error(mapPostgrestError(itemsResult.error));
-      if (pagosResult.error) throw new Error(mapPostgrestError(pagosResult.error));
-      if (mesaCobrosResult.error) throw new Error(mapPostgrestError(mesaCobrosResult.error));
-
-      const items = (itemsResult.data ?? []) as unknown as VentaItem[];
-      const pagos = (pagosResult.data ?? []) as unknown as VentaPago[];
-      const abonosMesa = (
-        (mesaCobrosResult.data ?? []) as Array<{
-          id: number;
-          venta_id: number;
-          monto: number;
-          medio_pago: string;
-          cuenta_id: number | null;
-          jugador_id: number | null;
-        }>
-      ).map((c) => ({ ...c, id: -c.id }));
+      const { items, pagos, abonosMesa } = await fetchVentaDetalleRows(ventaIds);
       const todosLosPagos = [...pagos, ...abonosMesa];
 
       const esc = (valor: string | number | null | undefined): string =>
