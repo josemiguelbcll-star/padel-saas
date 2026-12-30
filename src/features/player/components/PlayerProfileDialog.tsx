@@ -51,7 +51,7 @@ export function PlayerProfileDialog({ jugadorId, onClose }: PlayerProfileDialogP
         // Cargar jugador
         const { data: p, error: pErr } = await supabase
           .from('jugadores_app')
-          .select('*')
+          .select('id, nombre_display, nombre_corto, alias, foto_url, zona, genero, categoria, auth_user_id')
           .eq('id', jugadorId)
           .single();
 

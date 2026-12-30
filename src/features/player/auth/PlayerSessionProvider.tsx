@@ -141,17 +141,10 @@ export function PlayerSessionProvider({ children }: { children: ReactNode }) {
     const user = session?.user;
     if (!user) throw new Error('Sin sesión activa');
 
-    const nombreCorto = nombre.trim().split(' ')[0] ?? nombre.trim();
-
-    const { error } = await supabase.from('jugadores_app').upsert(
-      {
-        auth_user_id:   user.id,
-        nombre_display: nombre.trim(),
-        nombre_corto:   nombreCorto,
-        telefono:       telefono.trim() || null,
-      },
-      { onConflict: 'auth_user_id' },
-    );
+    const { error } = await supabase.rpc('fn_guardar_perfil_jugador', {
+      p_nombre:   nombre.trim(),
+      p_telefono: telefono.trim(),
+    });
 
     if (error) {
       console.error('[PlayerSessionProvider] completeOnboarding falló:', error.message, error);

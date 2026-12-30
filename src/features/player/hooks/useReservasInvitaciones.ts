@@ -116,7 +116,7 @@ export function useReservasInvitaciones(reservaId?: number) {
         .maybeSingle();
       await notificarJugador({
         jugadorAppId: respuesta.invita_jugador_app_id,
-        titulo: 'Invitación aceptada',
+        titulo: respuesta.estado === 'aceptada' ? 'Invitación aceptada' : 'No puede jugar',
         mensaje: respuesta.estado === 'aceptada'
           ? `${miPerfil?.nombre_display ?? 'Tu amigo'} aceptó la invitación a tu turno.`
           : `${miPerfil?.nombre_display ?? 'Tu amigo'} no podrá sumarse a tu turno.`,

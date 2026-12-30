@@ -1,8 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { mapPostgrestError } from '@/lib/dbErrors';
-import { useSession } from '@/features/auth';
 
 export interface Notificacion {
   id:             number;
@@ -18,11 +17,18 @@ export interface Notificacion {
 export const NOTIFICACIONES_QUERY_KEY = ['notificaciones-jugador'] as const;
 
 export function useNotificaciones() {
-  const { user } = useSession();
+  // Directo de la sesión de Supabase: el useSession() del club devuelve
+  // user = null para quien no es personal de un club, y a los jugadores no les
+  // cargaba ningún aviso. Sirve también en la web pública, sin provider.
+  const [userId, setUserId] = useState<string | null>(null);
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => setUserId(session?.user.id ?? null));
+    return () => subscription.unsubscribe();
+  }, []);
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
 
     const channelId = `notif-jugador-${Math.random().toString(36).substring(2, 9)}`;
     const channel = supabase
@@ -39,19 +45,19 @@ export function useNotificaciones() {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [user, queryClient]);
+  }, [userId, queryClient]);
 
   // 1. Obtener notificaciones del jugador actual
   const query = useQuery<Notificacion[], Error>({
-    queryKey: NOTIFICACIONES_QUERY_KEY,
+    queryKey: [...NOTIFICACIONES_QUERY_KEY, userId],
     queryFn: async () => {
-      if (!user) return [];
+      if (!userId) return [];
 
       // Obtener el ID de jugador_app
       const { data: playerApp, error: playerError } = await supabase
         .from('jugadores_app')
         .select('id')
-        .eq('auth_user_id', user.id)
+        .eq('auth_user_id', userId)
         .single();
 
       if (playerError || !playerApp) return [];
@@ -77,7 +83,7 @@ export function useNotificaciones() {
 
       return filtradas as Notificacion[];
     },
-    enabled: !!user,
+    enabled: !!userId,
     staleTime: 1000 * 20, // 20 segundos
   });
 
@@ -99,12 +105,12 @@ export function useNotificaciones() {
   // 3. Marcar todas como leídas
   const marcarTodasLeidasMutation = useMutation<void, Error, void>({
     mutationFn: async () => {
-      if (!user) return;
+      if (!userId) return;
 
       const { data: playerApp } = await supabase
         .from('jugadores_app')
         .select('id')
-        .eq('auth_user_id', user.id)
+        .eq('auth_user_id', userId)
         .single();
 
       if (!playerApp) return;

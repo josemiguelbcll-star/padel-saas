@@ -192,7 +192,7 @@ function BookingBottomSheet({ slot, fecha, club, onClose, onReservaCreada }: Boo
 
       {/* Sheet */}
       <div className="fixed bottom-0 left-0 right-0 z-50 rounded-t-3xl bg-white shadow-2xl"
-        style={{ maxHeight: '62dvh', overflowY: 'auto', paddingBottom: 'calc(env(safe-area-inset-bottom, 18px) + 20px)' }}>
+        style={{ maxHeight: result ? '90dvh' : '62dvh', overflowY: 'auto', paddingBottom: 'calc(env(safe-area-inset-bottom, 18px) + 20px)' }}>
 
         {/* Handle */}
         <div className="flex justify-center pt-3 pb-1">
@@ -427,7 +427,7 @@ function BookingBottomSheet({ slot, fecha, club, onClose, onReservaCreada }: Boo
                         {result.vence_en ? (
                           <>
                             Tenés tiempo hasta las{' '}
-                            <strong>{new Date(result.vence_en).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</strong>.
+                            <strong>{new Date(result.vence_en).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}</strong>.
                             Después el horario se libera.
                           </>
                         ) : 'El club lo revisa y confirma tu turno.'}

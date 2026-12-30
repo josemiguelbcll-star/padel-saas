@@ -214,30 +214,13 @@ export function conectarRealtimeNotificaciones(jugadorAppId: string) {
 // ─── Helpers de Disparo de Notificaciones ────────────────────────────────────
 
 /**
- * Crea una notificación en la base de datos y despacha web push / native push.
+ * Manda la push al celular. El aviso que se ve en la app lo crea la base con
+ * un trigger por cada hecho (migración 0224), así no hay duplicados ni avisos
+ * inventados desde el navegador.
  */
 export async function notificarJugador(params: EnviarNotificacionParams): Promise<boolean> {
   try {
-    // 1. Guardar en base de datos (tabla notificaciones)
-    const { data: notifRow, error: dbError } = await supabase
-      .from('notificaciones')
-      .insert({
-        jugador_app_id: params.jugadorAppId,
-        titulo: params.titulo,
-        mensaje: params.mensaje,
-        tipo: params.tipo,
-        metadata: params.metadata || {},
-        link: params.link || '/player',
-        leido: false,
-      })
-      .select()
-      .single();
-
-    if (dbError) {
-      console.warn('[Notifications] Error al insertar en tabla notificaciones:', dbError);
-    }
-
-    // 2. Intentar WebPush si tenemos authUserId
+    // WebPush si tenemos authUserId
     let targetUserId = params.authUserId;
     if (!targetUserId && params.jugadorAppId) {
       // Buscar auth_user_id del jugador
@@ -269,7 +252,6 @@ export async function notificarJugador(params: EnviarNotificacionParams): Promis
           data: {
             tipo: params.tipo,
             metadata: params.metadata,
-            notifId: notifRow?.id,
           },
         }),
       }).catch(() => {});

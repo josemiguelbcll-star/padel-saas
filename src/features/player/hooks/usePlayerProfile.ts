@@ -81,7 +81,6 @@ interface JugadorRow {
   nombre_display: string;
   foto_url:       string | null;
   alias?:         string | null;
-  telefono?:      string | null;
   genero?:        string | null;
   categoria?:     string | null;
   posicion?:      string | null;
@@ -106,7 +105,7 @@ export function usePlayerProfile() {
       // Consulta de columnas estándar para evitar error 400 REST por columnas inexistentes
       const { data: row, error: e1 } = await supabase
         .from('jugadores_app')
-        .select('id, nombre_display, alias, telefono, genero, categoria, foto_url')
+        .select('id, nombre_display, alias, genero, categoria, foto_url')
         .eq('auth_user_id', user.id)
         .maybeSingle();
 
@@ -116,12 +115,15 @@ export function usePlayerProfile() {
 
       if (!row) return { ...DEFAULT, ...localPrefs, email: user.email ?? '' };
 
+      // El teléfono es privado: solo se lee el propio (0224).
+      const { data: telefono } = await supabase.rpc('fn_mi_telefono');
+
       const r = row as JugadorRow;
       return {
         id:         r.id                          ?? '',
         nombre:     r.nombre_display              ?? '',
         alias:      r.alias                       ?? '',
-        telefono:   r.telefono                    ?? '',
+        telefono:   (telefono as string | null)   ?? '',
         email:      user.email                     ?? '',
         categoria:  (r.categoria as Categoria)    ?? '',
         genero:     (r.genero    as Genero)       ?? '',
@@ -148,36 +150,15 @@ export function usePlayerProfile() {
         ? await resolveAvatarUrl(user.id, updates.avatar_url)
         : updates.avatar_url;
 
-      const nombreCorto = updates.nombre.trim().split(' ')[0] ?? updates.nombre.trim();
-
-      // Upsert con columnas estándar garantizadas en Supabase
-      const { error: e1 } = await supabase.from('jugadores_app').upsert(
-        {
-          auth_user_id:   user.id,
-          nombre_display: updates.nombre.trim(),
-          nombre_corto:   nombreCorto,
-          alias:          updates.alias.trim()    || null,
-          telefono:       updates.telefono.trim() || null,
-          genero:         updates.genero          || null,
-          categoria:      updates.categoria       || null,
-          foto_url:       resolvedAvatar,
-        },
-        { onConflict: 'auth_user_id' },
-      );
-
-      if (e1) {
-        // Fallback simple si alguna columna tuviera detalle
-        const { error: e2 } = await supabase.from('jugadores_app').upsert(
-          {
-            auth_user_id:   user.id,
-            nombre_display: updates.nombre.trim(),
-            nombre_corto:   nombreCorto,
-            foto_url:       resolvedAvatar,
-          },
-          { onConflict: 'auth_user_id' },
-        );
-        if (e2) throw new Error(e2.message);
-      }
+      const { error } = await supabase.rpc('fn_guardar_perfil_jugador', {
+        p_nombre:    updates.nombre.trim(),
+        p_telefono:  updates.telefono.trim(),
+        p_alias:     updates.alias.trim(),
+        p_genero:    updates.genero    || '',
+        p_categoria: updates.categoria || '',
+        p_foto_url:  resolvedAvatar    ?? '',
+      });
+      if (error) throw new Error(error.message);
 
       return { ...updates, avatar_url: resolvedAvatar };
     },

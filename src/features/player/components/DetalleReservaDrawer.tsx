@@ -106,7 +106,7 @@ export function DetalleReservaDrawer({ r, onClose }: DetalleReservaDrawerProps) 
         {r.mp_estado && (
           <div className="mb-5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
             {r.mp_estado === 'pre_reserva' && (
-              <>Pre-reserva pendiente de pago. Vence {r.mp_expira_en ? new Date(r.mp_expira_en).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : 'en 15 minutos'}.</>
+              <>Pre-reserva pendiente de pago. Vence {r.mp_expira_en ? new Date(r.mp_expira_en).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) : 'en 15 minutos'}.</>
             )}
             {r.mp_estado === 'pago_acreditado' && 'Seña acreditada. El club debe confirmar el turno.'}
             {r.mp_estado === 'pago_tardio' && 'El pago llegó fuera del plazo. El club debe revisar cómo resolver la reserva.'}
@@ -204,7 +204,7 @@ export function DetalleReservaDrawer({ r, onClose }: DetalleReservaDrawerProps) 
                 </button>
                 {r.mp_expira_en && comprobantes.length === 0 && (
                   <p className="mt-1.5 text-xs font-semibold text-amber-700">
-                    Subilo antes de las {new Date(r.mp_expira_en).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })} o el horario se libera.
+                    Subilo antes de las {new Date(r.mp_expira_en).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })} o el horario se libera.
                   </p>
                 )}
                 <p className="mt-1.5 text-[11px] text-slate-400">
