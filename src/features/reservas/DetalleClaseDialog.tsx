@@ -1986,18 +1986,23 @@ function DetalleClaseBody({
                             </p>
                             {pagoCajaCerrada && (
                               <p className="mt-1 font-medium text-destructive">
-                                Este cobro ya fue cerrado en caja: solo un administrador puede corregirlo, con motivo.
+                                {user?.rol === 'admin'
+                                  ? 'Este cobro ya fue cerrado en caja. Para anularlo tenés que escribir el motivo.'
+                                  : 'Este cobro ya fue cerrado en caja. Pedile a un administrador que lo anule desde su usuario.'}
                               </p>
                             )}
                           </div>
                         </div>
-                        {pagoCajaCerrada && (
-                          <Input
-                            value={motivoBorrarCobro}
-                            onChange={(e) => setMotivoBorrarCobro(e.target.value)}
-                            placeholder="Motivo de la corrección"
-                            className="h-8 text-xs"
-                          />
+                        {pagoCajaCerrada && user?.rol === 'admin' && (
+                          <label className="block space-y-1">
+                            <span className="font-semibold text-foreground">Motivo (obligatorio)</span>
+                            <Input
+                              value={motivoBorrarCobro}
+                              onChange={(e) => setMotivoBorrarCobro(e.target.value)}
+                              placeholder="Escribí acá. Ej.: se cobró dos veces"
+                              className="h-10 border-destructive/60 bg-background text-sm"
+                            />
+                          </label>
                         )}
                         <div className="flex justify-end gap-2">
                           <Button
@@ -2024,11 +2029,16 @@ function DetalleClaseBody({
                             }
                             disabled={
                               borrarCobroMutation.isPending ||
-                              (pagoCajaCerrada && motivoBorrarCobro.trim() === '')
+                              (pagoCajaCerrada &&
+                                (user?.rol !== 'admin' || motivoBorrarCobro.trim() === ''))
                             }
                             className="h-7 text-xs"
                           >
-                            {borrarCobroMutation.isPending ? 'Borrando…' : 'Sí, anular pago'}
+                            {borrarCobroMutation.isPending
+                              ? 'Borrando…'
+                              : pagoCajaCerrada && user?.rol === 'admin' && motivoBorrarCobro.trim() === ''
+                                ? 'Falta el motivo'
+                                : 'Sí, anular pago'}
                           </Button>
                         </div>
                       </li>
