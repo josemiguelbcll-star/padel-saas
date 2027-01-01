@@ -35,11 +35,14 @@ export function AbiertosPantalla() {
 
   return (
     <>
-      <div className="flex shrink-0 flex-col gap-4 px-5 pt-6" style={{ marginTop: 'env(safe-area-inset-top)' }}>
+      <div className="mgn-lados flex shrink-0 flex-col gap-4 pt-6 md:pt-8" style={{ marginTop: 'env(safe-area-inset-top)' }}>
         <Titulo size={28}>Partidos que buscan jugador</Titulo>
-        <Segmentos etiqueta="Qué partidos ver" opciones={VISTAS} valor={vista} onCambio={setVista} />
+        <div className="contents md:flex md:items-center md:justify-between md:gap-4">
+          <div className="md:w-[360px]"><Segmentos etiqueta="Qué partidos ver" opciones={VISTAS} valor={vista} onCambio={setVista} /></div>
+          <Boton chico tono="panel" className="hidden md:flex" onClick={() => setPublicando(true)}>Publicar un partido</Boton>
+        </div>
       </div>
-      <div className="mgn-desliza flex min-h-0 flex-1 flex-col gap-3 px-5 py-[18px]">
+      <div className="mgn-desliza mgn-lados flex min-h-0 flex-1 flex-col gap-3 py-[18px] md:grid md:grid-cols-2 md:content-start md:items-start md:gap-4 md:pb-12 md:pt-6 xl:grid-cols-3">
         {isLoading && [0, 1].map((i) => <div key={i} className="mgn-espera h-[158px] shrink-0 rounded-[20px]" />)}
         {porCalificar.map((p) => (
           <div key={`c-${p.id}`} className="flex shrink-0 items-center gap-3 rounded-[20px] bg-noche-panel px-4 py-3.5">
@@ -57,7 +60,7 @@ export function AbiertosPantalla() {
               : <Boton chico tono="oscuro" onClick={() => navigate('/player/perfil?editar=1')}>Elegir categoría</Boton>)}
           </Vacio>
         )}
-        <div className="flex shrink-0"><Boton tono="panel" onClick={() => setPublicando(true)}>Publicar un partido</Boton></div>
+        <div className="flex shrink-0 md:hidden"><Boton tono="panel" onClick={() => setPublicando(true)}>Publicar un partido</Boton></div>
       </div>
       {publicando && <Publicar categoria={profile.categoria || 'Abierto'} onCerrar={() => setPublicando(false)} />}
       {verPerfil && <PlayerProfileDialog jugadorId={verPerfil} onClose={() => setVerPerfil(null)} />}

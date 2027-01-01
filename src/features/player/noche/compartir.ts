@@ -5,7 +5,7 @@ import { diaConNumero, hhmm } from './utils';
 
 /** Comparte el turno con un link que cualquiera puede abrir y aceptar. */
 export async function compartirPartido(p: MiPartido): Promise<void> {
-  const base = Capacitor.isNativePlatform() ? 'https://matchogo.vercel.app' : window.location.origin;
+  const base = Capacitor.isNativePlatform() ? 'https://matchgo.com.ar' : window.location.origin;
   const { data, error } = await supabase.rpc('fn_link_invitacion_reserva', { p_reserva_id: p.id });
   if (error) throw new Error(error.message);
   const url = `${base}/player/invitacion/${String(data)}`;

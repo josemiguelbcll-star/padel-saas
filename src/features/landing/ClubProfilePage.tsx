@@ -101,10 +101,10 @@ function BookingBottomSheet({ slot, fecha, club, onClose, onReservaCreada }: Boo
     try {
       const isNative = Capacitor.isNativePlatform();
       const apiUrl = isNative
-        ? 'https://matchogo.vercel.app/api/create-preference'
+        ? 'https://matchgo.com.ar/api/create-preference'
         : '/api/create-preference';
       const originUrl = isNative
-        ? 'https://matchogo.vercel.app'
+        ? 'https://matchgo.com.ar'
         : window.location.origin;
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('Iniciá sesión para pagar la seña.');
@@ -144,7 +144,7 @@ function BookingBottomSheet({ slot, fecha, club, onClose, onReservaCreada }: Boo
     try {
       const isNative = Capacitor.isNativePlatform();
       const apiUrl = isNative
-        ? 'https://matchogo.vercel.app/api/notify-club-reserva'
+        ? 'https://matchgo.com.ar/api/notify-club-reserva'
         : '/api/notify-club-reserva';
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;

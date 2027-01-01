@@ -17,11 +17,12 @@ export function InicioPantalla() {
 
   return (
     <div className="mgn-desliza flex-1 pb-7">
-      <div className="relative h-[408px] overflow-hidden">
-        <img src="/assets/noche/cancha.webp" alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: '50% 62%' }} />
+      <div className="mgn-lados-md md:pt-7">
+      <div className="relative h-[408px] overflow-hidden md:h-[380px] md:rounded-[28px] md:bg-noche-barra">
+        <img src="/assets/noche/cancha.webp" alt="" className="mgn-foto absolute inset-0 h-full w-full object-cover" style={{ objectPosition: '50% 62%' }} />
         <div className="mgn-velo-inicio absolute inset-0" />
-        <div className="absolute left-5 top-5" style={{ marginTop: 'env(safe-area-inset-top)' }}><Logo /></div>
-        <div className="absolute inset-x-5 bottom-0 flex flex-col gap-3.5">
+        <div className="absolute left-5 top-5 md:hidden" style={{ marginTop: 'env(safe-area-inset-top)' }}><Logo /></div>
+        <div className="absolute inset-x-5 bottom-0 flex flex-col gap-3.5 md:inset-y-0 md:left-10 md:right-auto md:w-[56%] md:justify-center md:gap-7">
           {isLoading ? (
             <div className="mgn-espera h-[120px] rounded-[20px]" />
           ) : error ? (
@@ -34,12 +35,13 @@ export function InicioPantalla() {
                 <Titulo size={40}>¿Cuándo jugamos?</Titulo>
                 <span className="text-[16px]" style={{ color: '#dce5fa' }}>No tenés partidos agendados.</span>
               </div>
-              <div className="flex"><Boton onClick={() => navigate('/player/reservar')}>Reservar cancha</Boton></div>
+              <div className="flex md:max-w-[260px]"><Boton onClick={() => navigate('/player/reservar')}>Reservar cancha</Boton></div>
             </>
           )}
         </div>
       </div>
-      <div className="flex flex-col gap-6 pt-[26px]">
+      </div>
+      <div className="flex flex-col gap-6 pt-[26px] md:gap-10 md:pt-10">
         <HayLugar />
         <PartidoQueBusca />
         <Novedades />
@@ -65,7 +67,7 @@ function ProximoPartido({ p }: { p: ReturnType<typeof useMisPartidos>['proximos'
         <Titulo size={40}>{diaLargo(p.fecha)}, {hhmm(p.hora_inicio)}</Titulo>
         <span className="text-[16px]" style={{ color: '#dce5fa' }}>{p.club_nombre}, {p.cancha_nombre}</span>
       </div>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 md:justify-start md:gap-6">
         <div className="flex items-center" aria-label={`Equipo: ${p.jugadores.map((j) => j.nombre).join(', ')}`} role="img">
           {p.jugadores.slice(0, 4).map((j, i) => (
             <Avatar key={`${j.nombre}-${i}`} nombre={j.nombre} puesto={i} className={i > 0 ? '-ml-2.5 border-[3px] border-noche-fondo' : 'border-[3px] border-noche-fondo'} />
@@ -97,17 +99,17 @@ function HayLugar() {
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center justify-between px-5">
+      <div className="mgn-lados flex items-center justify-between">
         <Subtitulo>{usarHoy ? 'Hoy todavía hay lugar' : 'Mañana hay lugar'}</Subtitulo>
         <button type="button" onClick={() => navigate(`/player/reservar?fecha=${fecha}`)} className="min-h-[44px] text-[15px] font-semibold text-noche-lima">Ver todo</button>
       </div>
-      <div className="mgn-fila gap-2.5 px-5">
+      <div className="mgn-fila mgn-lados gap-2.5 md:grid md:grid-cols-4 md:gap-3.5 lg:grid-cols-5">
         {isLoading && fichas.length === 0
-          ? [0, 1, 2].map((i) => <div key={i} className="mgn-espera h-[100px] w-[136px] shrink-0 rounded-[18px]" />)
+          ? [0, 1, 2].map((i) => <div key={i} className="mgn-espera h-[100px] w-[136px] shrink-0 rounded-[18px] md:w-auto" />)
           : fichas.map(({ c, t }) => (
             <button key={`${c.club.slug}-${t.hora}`} type="button"
               onClick={() => navigate(`/player/pagar?club=${c.club.slug}&fecha=${fecha}&hora=${t.hora}`)}
-              className="flex w-[136px] shrink-0 flex-col gap-1 rounded-[18px] bg-noche-panel p-3.5 text-left">
+              className="flex w-[136px] shrink-0 flex-col gap-1 md:w-auto md:p-[18px] rounded-[18px] bg-noche-panel p-3.5 text-left">
               <span className="mgn-titulo text-[25px] leading-[30px]">{hhmm(t.hora)}</span>
               <span className="w-full truncate text-[14px] font-semibold">{c.club.nombre}</span>
               <span className="text-[14px] text-noche-tenue">
@@ -134,7 +136,7 @@ function PartidoQueBusca() {
   if (!p) return null;
   const faltan = p.faltan_jugadores - p.participantes.filter((x) => x.confirmado).length;
   return (
-    <section className="px-5">
+    <section className="mgn-lados">
       <button type="button" onClick={() => navigate('/player/abiertos')} className="flex min-h-[64px] w-full items-center gap-3.5 rounded-[18px] bg-noche-azul px-4 py-3.5 text-left">
         <Icono n="cancha" size={32} grosor={1.6} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -154,17 +156,17 @@ function PartidoQueBusca() {
 function Novedades() {
   const { data: noticias = [] } = useNoticiasAppFeed();
   return (
-    <section className="flex flex-col gap-4 px-5">
+    <section className="mgn-lados flex flex-col gap-4">
       {noticias.length > 0 && (
         <>
           <Subtitulo>Novedades de los clubes</Subtitulo>
-          <div className="mgn-fila -mx-5 gap-3 px-5">
-            {noticias.slice(0, 8).map((n) => <div key={n.id} className="w-[300px] shrink-0"><NoticiaCard noticia={n} /></div>)}
+          <div className="mgn-fila -mx-5 gap-3 px-5 md:mx-0 md:grid md:grid-cols-2 md:px-0 lg:grid-cols-3">
+            {noticias.slice(0, 8).map((n) => <div key={n.id} className="w-[300px] shrink-0 md:w-auto"><NoticiaCard noticia={n} /></div>)}
           </div>
         </>
       )}
       <DosLineas a={<span className="mgn-titulo text-[18px]">T&T Pádel</span>} />
-      <TyTPartnerCard />
+      <div className="md:max-w-[560px]"><TyTPartnerCard /></div>
     </section>
   );
 }

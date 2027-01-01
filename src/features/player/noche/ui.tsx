@@ -117,7 +117,7 @@ export function DosLineas({ a, b, className }: { a: ReactNode; b?: ReactNode; cl
 /** Pie fijo con las acciones de la pantalla. */
 export function Pie({ children }: { children: ReactNode }) {
   return (
-    <div className="flex shrink-0 flex-col gap-2.5 bg-noche-barra px-5 pt-3.5" style={{ paddingBottom: 'max(26px, env(safe-area-inset-bottom))' }}>
+    <div className="mgn-pie flex shrink-0 flex-col gap-2.5 bg-noche-barra px-5 pt-3.5" style={{ paddingBottom: 'max(26px, env(safe-area-inset-bottom))' }}>
       {children}
     </div>
   );
@@ -157,9 +157,9 @@ export function Vacio({ titulo, texto, children }: { titulo: string; texto: stri
 
 export function Hoja({ titulo, onCerrar, children }: { titulo: string; onCerrar: () => void; children: ReactNode }) {
   return (
-    <div className="absolute inset-0 z-40 flex flex-col justify-end" role="dialog" aria-modal="true" aria-label={titulo}>
-      <button type="button" aria-label="Cerrar" onClick={onCerrar} className="flex-1" style={{ background: 'rgba(3,8,22,.7)' }} />
-      <div className="mgn-desliza flex max-h-[85%] flex-col gap-4 rounded-t-[28px] bg-noche-barra px-5 pt-5" style={{ paddingBottom: 'max(26px, env(safe-area-inset-bottom))' }}>
+    <div className="absolute inset-0 z-40 flex flex-col justify-end md:items-center md:justify-center md:p-8" role="dialog" aria-modal="true" aria-label={titulo}>
+      <button type="button" aria-label="Cerrar" onClick={onCerrar} className="flex-1 md:absolute md:inset-0" style={{ background: 'rgba(3,8,22,.7)' }} />
+      <div className="mgn-desliza flex max-h-[85%] flex-col gap-4 rounded-t-[28px] bg-noche-barra px-5 pt-5 md:relative md:w-full md:max-w-[540px] md:rounded-[28px] md:px-7 md:pt-7" style={{ paddingBottom: 'max(26px, env(safe-area-inset-bottom))' }}>
         <div className="flex items-center justify-between gap-3">
           <Subtitulo>{titulo}</Subtitulo>
           <button type="button" aria-label="Cerrar" onClick={onCerrar} className="flex h-11 w-11 items-center justify-center rounded-full bg-noche-panel"><Icono n="cruz" /></button>
@@ -218,7 +218,7 @@ export function BarraInferior({ activa, avisos }: { activa: Seccion; avisos: num
     </button>
   );
   return (
-    <nav aria-label="Principal" className="grid shrink-0 grid-cols-5 items-center bg-noche-barra px-3 pt-2" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+    <nav aria-label="Principal" className="grid md:hidden shrink-0 grid-cols-5 items-center bg-noche-barra px-3 pt-2" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
       {item('inicio', 'casa', 'Inicio', '/player')}
       {item('partidos', 'cancha', 'Partidos', '/player/partidos')}
       <button type="button" aria-label="Reservar cancha" onClick={() => navigate('/player/reservar')}
@@ -228,5 +228,33 @@ export function BarraInferior({ activa, avisos }: { activa: Seccion; avisos: num
       {item('avisos', 'campana', 'Avisos', '/player/avisos')}
       {item('perfil', 'persona', 'Perfil', '/player/perfil')}
     </nav>
+  );
+}
+
+/** Navegación de computadora y tablet: va arriba, en todas las pantallas. */
+export function BarraSuperior({ activa, avisos, nombre, foto }: { activa: Seccion | null; avisos: number; nombre: string; foto?: string | null }) {
+  const navigate = useNavigate();
+  const item = (id: Seccion, texto: string, ruta: string) => (
+    <button type="button" onClick={() => navigate(ruta)} aria-current={activa === id ? 'page' : undefined}
+      aria-label={id === 'avisos' && avisos > 0 ? `Avisos, ${avisos} sin leer` : undefined}
+      className={cn('flex min-h-[44px] items-center gap-2 rounded-full px-4 text-[16px] font-semibold', activa === id ? 'bg-noche-panel text-noche-texto' : 'text-noche-tenue')}>
+      {texto}
+      {id === 'avisos' && avisos > 0 && <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-noche-alerta px-1.5 text-[13px] font-bold text-noche-fondo">{avisos}</span>}
+    </button>
+  );
+  return (
+    <header className="mgn-lados hidden h-[76px] shrink-0 items-center gap-8 bg-noche-barra md:flex">
+      <button type="button" aria-label="MatchGo, ir al inicio" onClick={() => navigate('/player')} className="min-h-[44px]"><Logo /></button>
+      <nav aria-label="Principal" className="flex flex-1 items-center gap-1">
+        {item('inicio', 'Inicio', '/player')}
+        {item('partidos', 'Partidos', '/player/partidos')}
+        {item('avisos', 'Avisos', '/player/avisos')}
+      </nav>
+      <Boton chico onClick={() => navigate('/player/reservar')}>Reservar<span className="-ml-1.5 hidden lg:inline">cancha</span></Boton>
+      <button type="button" aria-label="Mi perfil" aria-current={activa === 'perfil' ? 'page' : undefined} onClick={() => navigate('/player/perfil')}
+        className={cn('-ml-4 rounded-full border-2 p-0.5', activa === 'perfil' ? 'border-noche-lima' : 'border-transparent')}>
+        <Avatar nombre={nombre || 'Yo'} foto={foto} size={42} />
+      </button>
+    </header>
   );
 }

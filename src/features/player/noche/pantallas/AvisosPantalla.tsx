@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { cn } from '@/lib/utils';
 import { fechaHoy } from '@/features/reservas/utils/fechaUtils';
 import { useNotificaciones, type Notificacion } from '../../hooks/useNotificaciones';
 import type { Pendiente } from '../hooks/usePendientes';
@@ -58,8 +59,9 @@ export function AvisosPantalla({ pendientes }: { pendientes: Pendiente[] }) {
   const leidos = notificaciones.filter((n) => !CON_RESPUESTA.has(n.tipo));
 
   return (
-    <div className="mgn-desliza flex flex-1 flex-col gap-[26px] px-5 pb-6 pt-6" style={{ marginTop: 'env(safe-area-inset-top)' }}>
+    <div className="mgn-desliza mgn-lados flex flex-1 flex-col gap-[26px] pb-6 pt-6 md:pb-12 md:pt-8" style={{ marginTop: 'env(safe-area-inset-top)' }}>
       <Titulo size={30}>Avisos</Titulo>
+      <div className={cn('contents', arriba.length > 0 && leidos.length > 0 ? 'md:grid md:grid-cols-2 md:items-start md:gap-12' : 'md:block md:max-w-[680px]')}>
       {arriba.length > 0 && (
         <section className="flex flex-col gap-3">
           <Subtitulo>Para responder</Subtitulo>
@@ -93,6 +95,7 @@ export function AvisosPantalla({ pendientes }: { pendientes: Pendiente[] }) {
       {!isLoading && arriba.length === 0 && leidos.length === 0 && (
         <Vacio titulo="Estás al día" texto="Acá vas a ver invitaciones, pedidos y novedades de tus turnos." />
       )}
+      </div>
     </div>
   );
 }

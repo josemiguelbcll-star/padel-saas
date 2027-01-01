@@ -29,7 +29,8 @@
 .mgn-marco { min-height: 100dvh; background: #050c20; }
 .mgn-titulo { font-family: 'Poppins', sans-serif; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
 .mgn-desliza { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-.mgn-fila { display: flex; overflow-x: auto; scrollbar-width: none; }
+:where(.mgn-fila) { display: flex; overflow-x: auto; }
+.mgn-fila { scrollbar-width: none; }
 .mgn-fila::-webkit-scrollbar { display: none; }
 .mgn :focus-visible { outline: 3px solid var(--mgn-lima); outline-offset: 2px; }
 .mgn-campo:focus-within { outline: 3px solid var(--mgn-lima); outline-offset: 2px; }
@@ -47,3 +48,50 @@
 .mgn-entra { animation: mgn-entra .28s ease-out; }
 @keyframes mgn-entra { from { transform: scale(.7); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .mgn-espera, .mgn-entra { animation: none; } }
+
+/* ── Computadora y tablet (desde 768px) ───────────────────────────────────────
+   En celular nada de esto aplica. Las pantallas usan todo el ancho, con el
+   contenido alineado a --mgn-ancho y la navegación arriba. */
+.mgn-lados { padding-inline: 20px; }
+@media (min-width: 768px) {
+  .mgn { --mgn-ancho: 1120px; --mgn-lado: max(32px, calc((100% - var(--mgn-ancho)) / 2)); max-width: none; }
+  .mgn-marco { background: var(--mgn-fondo); }
+  .mgn-lados, .mgn-lados-md { padding-inline: var(--mgn-lado); }
+  .mgn-invita-pie .mgn-pie { max-width: calc(var(--mgn-lado) + 520px); background: none; padding: 12px 0 64px var(--mgn-lado); }
+
+  /* Contenido a la izquierda y panel de acción fijo a la derecha. */
+  .mgn-dos { display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: start; align-content: start; overflow-y: auto; padding: 24px var(--mgn-lado) 48px; }
+  .mgn-dos > .mgn-cuerpo { overflow: visible; padding: 0; }
+  .mgn-dos > .mgn-lateral { display: block; position: sticky; top: 0; }
+  .mgn-dos .mgn-pie { border-radius: 24px; padding: 24px; background: var(--mgn-panel); gap: 16px; }
+
+  /* La foto va a la derecha y se funde con el fondo. */
+  .mgn-foto { left: auto; right: 0; width: 60%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 55%); mask-image: linear-gradient(90deg, transparent, #000 55%); }
+  .mgn-velo-inicio, .mgn-velo-pie, .mgn-velo-invita { background: none; }
+
+  .mgn-armar { display: grid; flex: 1; min-height: 0; overflow-y: auto; grid-template-columns: minmax(350px, 1fr) minmax(0, 400px); grid-template-rows: auto auto 1fr; column-gap: 40px; padding: 28px var(--mgn-lado) 48px; }
+  .mgn-armar > .mgn-cuerpo { display: contents; }
+  .mgn-armar .mgn-cancha { grid-column: 1; grid-row: 1 / 4; margin: 0 auto; }
+  .mgn-armar .mgn-armar-titulo, .mgn-armar .mgn-armar-amigos, .mgn-armar .mgn-pie, .mgn-armar .mgn-armar-mas { grid-column: 2; padding-inline: 0; }
+  .mgn-armar .mgn-pie { background: none; align-self: start; padding-top: 8px; }
+
+  .mgn-perfil { display: grid; grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 48px; align-items: start; padding: 28px var(--mgn-lado) 48px; }
+  .mgn-perfil > .mgn-perfil-foto { grid-column: 1; grid-row: 1 / 3; height: 380px; border-radius: 28px; }
+  .mgn-perfil > .mgn-perfil-cuerpo { display: contents; }
+  .mgn-perfil .mgn-perfil-nivel { grid-column: 2; grid-row: 1; margin-bottom: 32px; }
+  .mgn-perfil .mgn-perfil-amigos { grid-column: 2; grid-row: 2 / 4; }
+  .mgn-perfil .mgn-perfil-ajustes { grid-column: 1; grid-row: 3; margin-top: 20px; }
+  .mgn-perfil .mgn-velo-pie { background: linear-gradient(180deg, rgba(7,18,46,.2) 0%, rgba(7,18,46,.25) 50%, rgba(7,18,46,.95) 100%); }
+
+  /* Ingreso y alta de cuenta: foto a la izquierda, formulario a la derecha. */
+  .mg-player-shell.mgn-ingreso { display: grid; grid-template-columns: minmax(0, 1fr) minmax(430px, 42%); align-items: stretch; background: #07122e; }
+  .mgn-ingreso .mg-player { width: 100%; max-width: none; height: 100dvh; box-shadow: none; overflow-y: auto; transform: translateZ(0); }
+}
+@media (min-width: 1024px) {
+  .mgn-dos { grid-template-columns: minmax(0, 1fr) 360px; gap: 40px; }
+  .mgn-armar { column-gap: 56px; }
+  .mgn-armar .mgn-cancha { zoom: 1.6; }
+}
+@media (min-width: 768px) and (hover: hover) {
+  .mgn button:not(:disabled):hover { filter: brightness(1.08); }
+}

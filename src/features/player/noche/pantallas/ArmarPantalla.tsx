@@ -22,7 +22,7 @@ export function ArmarPantalla() {
   const p = proximos.find((x) => x.id === Number(id));
   if (p) return <Armar p={p} />;
   return (
-    <div className="flex flex-1 flex-col gap-5 p-5">
+    <div className="mgn-lados flex flex-1 flex-col gap-5 py-5">
       <Volver a="/player/partidos" />
       {isLoading ? <div className="mgn-espera h-[340px] rounded-[20px]" /> : (
         <Vacio titulo="No encontramos ese partido" texto="Puede que ya se haya jugado o que el club lo haya cancelado.">
@@ -77,9 +77,9 @@ function Armar({ p }: { p: MiPartido }) {
   });
 
   return (
-    <>
-      <div className="mgn-desliza flex flex-1 flex-col">
-        <div className="flex shrink-0 flex-col gap-4 px-5 pt-5" style={{ marginTop: 'env(safe-area-inset-top)' }}>
+    <div className="mgn-armar flex min-h-0 flex-1 flex-col">
+      <div className="mgn-cuerpo mgn-desliza flex flex-1 flex-col">
+        <div className="mgn-armar-titulo flex shrink-0 flex-col gap-4 px-5 pt-5" style={{ marginTop: 'env(safe-area-inset-top)' }}>
           <div className="flex items-center justify-between">
             <Volver a="/player" />
             {confirmado && (
@@ -92,7 +92,7 @@ function Armar({ p }: { p: MiPartido }) {
           </div>
         </div>
 
-        <div className="relative mx-auto mt-[22px] h-[310px] w-[350px] shrink-0">
+        <div className="mgn-cancha relative mx-auto mt-[22px] h-[310px] w-[350px] shrink-0">
           <CanchaPerspectiva />
           {PUESTOS.map((xy, i) => {
             const j = p.jugadores[i];
@@ -117,10 +117,10 @@ function Armar({ p }: { p: MiPartido }) {
             );
           })}
         </div>
-        {p.jugadores.length > 4 && <p className="px-5 text-center text-[14px] text-noche-tenue">y {p.jugadores.length - 4} más: {p.jugadores.slice(4).map((j) => primerNombre(j.nombre)).join(', ')}</p>}
+        {p.jugadores.length > 4 && <p className="mgn-armar-mas px-5 text-center text-[14px] md:hidden text-noche-tenue">y {p.jugadores.length - 4} más: {p.jugadores.slice(4).map((j) => primerNombre(j.nombre)).join(', ')}</p>}
 
-        <div className="flex flex-col gap-3.5 pb-5 pt-5">
-          <div className="flex flex-col gap-3.5 px-5">
+        <div className="mgn-armar-amigos flex flex-col gap-3.5 pb-5 pt-5 md:pt-8">
+          <div className="flex flex-col gap-3.5 px-5 md:px-0">
             {error && <TextoError>{error}</TextoError>}
             {!puede ? (
               <p className="text-[15px] leading-relaxed text-noche-tenue">{p.es_mia ? 'Vas a poder invitar cuando el club confirme el turno.' : 'El equipo lo arma quien reservó la cancha.'}</p>
@@ -131,7 +131,7 @@ function Armar({ p }: { p: MiPartido }) {
             )}
           </div>
           {puede && amigosConfirmados.length > 0 && (
-            <div className="mgn-fila gap-2.5 px-5">
+            <div className="mgn-fila gap-2.5 px-5 md:max-h-[300px] md:flex-wrap md:overflow-y-auto md:px-1 md:py-1">
               {amigosConfirmados.map((a) => {
                 const ya = enEquipo.has(a.id);
                 return (
@@ -156,6 +156,6 @@ function Armar({ p }: { p: MiPartido }) {
             : <Boton onClick={() => navigate('/player/partidos')}>Ver partido</Boton>}
         </div>
       </Pie>
-    </>
+    </div>
   );
 }

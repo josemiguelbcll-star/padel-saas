@@ -59,10 +59,10 @@ export function InvitacionPantalla({ conSesion, onIngresar }: { conSesion: boole
     void queryClient.invalidateQueries({ queryKey: ['invitacion-link', token] });
   }
 
-  if (isLoading) return <div className="mgn-espera m-5 flex-1 rounded-[20px]" />;
+  if (isLoading) return <div className="mgn-espera m-5 flex-1 rounded-[20px] md:m-10" />;
   if (!inv || !inv.vigente) {
     return (
-      <div className="flex flex-1 flex-col gap-6 p-5" style={{ marginTop: 'env(safe-area-inset-top)' }}>
+      <div className="flex flex-1 flex-col gap-6 p-5 md:mx-auto md:w-full md:max-w-[560px] md:justify-center" style={{ marginTop: 'env(safe-area-inset-top)' }}>
         <Logo />
         <Vacio titulo="Esta invitación ya no sirve" texto="El partido se jugó o se canceló. Pedile a quien te invitó que te mande otra.">
           <Boton chico onClick={() => navigate('/player')}>Ir a MatchGo</Boton>
@@ -77,10 +77,10 @@ export function InvitacionPantalla({ conSesion, onIngresar }: { conSesion: boole
   const completo = libres === 0 && !aceptada;
   return (
     <>
-      <img src="/assets/noche/espera.webp" alt="" className="absolute inset-x-0 top-0 h-[620px] w-full object-cover" style={{ objectPosition: '50% 40%' }} />
+      <img src="/assets/noche/espera.webp" alt="" className="mgn-foto absolute inset-x-0 top-0 h-[620px] w-full object-cover md:h-full" style={{ objectPosition: '50% 40%' }} />
       <div className="mgn-velo-invita absolute inset-0" />
-      <div className="relative p-5" style={{ marginTop: 'env(safe-area-inset-top)' }}><Logo /></div>
-      <div className="relative flex flex-1 flex-col justify-end gap-[22px] px-5 pb-6">
+      <div className="mgn-lados relative py-5 md:py-8" style={{ marginTop: 'env(safe-area-inset-top)' }}><Logo /></div>
+      <div className="mgn-lados relative flex flex-1 flex-col justify-end gap-[22px] pb-6 md:gap-8 md:[&>*]:max-w-[520px]">
         <div className="flex flex-col gap-3.5" aria-live="polite">
           {aceptada ? (
             <>
@@ -108,7 +108,7 @@ export function InvitacionPantalla({ conSesion, onIngresar }: { conSesion: boole
         </div>
         {error && <TextoError>{error}</TextoError>}
       </div>
-      <div className="relative">
+      <div className="mgn-invita-pie relative">
         <Pie>
           {aceptada ? <Boton onClick={() => navigate('/player/partidos')}>Ver el partido</Boton>
             : respuesta === 'no' || completo ? <Boton onClick={() => navigate('/player/abiertos')}>{completo ? 'Equipo completo, buscar otro' : 'Buscar otro partido'}</Boton>

@@ -84,7 +84,7 @@ export function useComprobantesReserva(reservaId: number | null) {
 
       // Aviso al club (push/mail). Si falla no se pierde el comprobante.
       const apiUrl = Capacitor.isNativePlatform()
-        ? 'https://matchogo.vercel.app/api/notify-club-reserva'
+        ? 'https://matchgo.com.ar/api/notify-club-reserva'
         : '/api/notify-club-reserva';
       void fetch(apiUrl, {
         method: 'POST',

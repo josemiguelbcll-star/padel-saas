@@ -14,7 +14,7 @@ interface EmailAdminStatus {
 
 function apiUrl(path: string): string {
   return Capacitor.isNativePlatform()
-    ? `https://matchogo.vercel.app/api/${path}`
+    ? `https://matchgo.com.ar/api/${path}`
     : `/api/${path}`;
 }
 

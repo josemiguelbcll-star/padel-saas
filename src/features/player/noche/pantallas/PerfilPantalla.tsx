@@ -48,8 +48,8 @@ export function PerfilPantalla({ clubNombre, esAdmin, onSalir }: { clubNombre: s
 
   return (
     <>
-      <div className="mgn-desliza flex-1 pb-7">
-        <div className="relative h-[272px] overflow-hidden">
+      <div className="mgn-perfil mgn-desliza flex-1 pb-7">
+        <div className="mgn-perfil-foto relative h-[272px] overflow-hidden">
           <img src={profile.avatar_url ?? '/assets/noche/jugador.webp'} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: '50% 20%' }} />
           <div className="mgn-velo-pie absolute inset-0" />
           <button type="button" onClick={() => setParams({ editar: '1' })} className="absolute right-5 top-5 min-h-[44px] rounded-full px-[18px] text-[15px] font-bold" style={{ background: 'rgba(7,18,46,.7)', marginTop: 'env(safe-area-inset-top)' }}>Editar</button>
@@ -63,9 +63,9 @@ export function PerfilPantalla({ clubNombre, esAdmin, onSalir }: { clubNombre: s
           </div>
         </div>
 
-        <div className="flex flex-col gap-[26px] px-5 pt-[22px]">
+        <div className="mgn-perfil-cuerpo flex flex-col gap-[26px] px-5 pt-[22px]">
           {posicion >= 0 ? (
-            <section className="flex flex-col gap-3.5">
+            <section className="mgn-perfil-nivel flex flex-col gap-3.5">
               <Subtitulo>Jugás en {nombreCategoria(profile.categoria)}</Subtitulo>
               <div role="img" aria-label={`Escala de categorías, de 8va a 1ra. Estás en ${nombreCategoria(profile.categoria)}`} className="flex items-end gap-1.5">
                 {ESCALA.map(([c, alto], i) => (
@@ -77,12 +77,12 @@ export function PerfilPantalla({ clubNombre, esAdmin, onSalir }: { clubNombre: s
               </div>
             </section>
           ) : !isLoading && (
-            <Vacio titulo={profile.categoria === 'libre' ? 'Jugás libre' : '¿En qué categoría jugás?'} texto="La usamos para mostrarte partidos de tu nivel.">
+            <div className="mgn-perfil-nivel"><Vacio titulo={profile.categoria === 'libre' ? 'Jugás libre' : '¿En qué categoría jugás?'} texto="La usamos para mostrarte partidos de tu nivel.">
               <Boton chico onClick={() => setParams({ editar: '1' })}>Elegir categoría</Boton>
-            </Vacio>
+            </Vacio></div>
           )}
 
-          <section className="flex flex-col gap-3.5">
+          <section className="mgn-perfil-amigos flex flex-col gap-3.5">
             <div className="flex items-center justify-between">
               <Subtitulo>Amigos</Subtitulo>
               <button type="button" onClick={() => setParams({ buscar: '1' })} className="min-h-[44px] text-[15px] font-semibold text-noche-lima">Agregar</button>
@@ -105,7 +105,7 @@ export function PerfilPantalla({ clubNombre, esAdmin, onSalir }: { clubNombre: s
             {solicitudesEnviadas.length > 0 && <p className="text-[14px] text-noche-tenue">Esperan respuesta: {solicitudesEnviadas.map((a) => a.nombre_display).join(', ')}</p>}
           </section>
 
-          <section className="flex flex-col">
+          <section className="mgn-perfil-ajustes flex flex-col">
             {esAdmin && <Ajuste onClick={() => navigate('/app')}>Ir al sistema de {clubNombre ?? 'tu club'}</Ajuste>}
             <Ajuste onClick={() => setFicha(true)}>Mi ficha de jugador</Ajuste>
             <Ajuste onClick={() => setNotificaciones(true)}>Notificaciones</Ajuste>

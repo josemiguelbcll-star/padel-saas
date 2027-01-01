@@ -103,7 +103,7 @@ export function useCrearReserva(): UseMutationResult<
       });
       // Disparar el envío de correo de confirmación de forma asíncrona
       const apiBase = Capacitor.isNativePlatform()
-        ? 'https://matchogo.vercel.app'
+        ? 'https://matchgo.com.ar'
         : '';
       void fetch(`${apiBase}/api/send-booking-email`, {
         method: 'POST',

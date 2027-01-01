@@ -64,7 +64,7 @@ export default async function handler(req: any, res: any) {
         body: 'Tu cancha ya está confirmada. ¡Te esperamos!',
         tipo: 'reserva_confirmada',
       },
-      process.env.APP_URL || 'https://matchogo.vercel.app',
+      process.env.APP_URL || 'https://matchgo.com.ar',
     );
 
     try {
@@ -77,7 +77,7 @@ export default async function handler(req: any, res: any) {
       await notificarClubPorReserva(
         reservaId,
         'turno_confirmado',
-        process.env.APP_URL || 'https://matchogo.vercel.app',
+        process.env.APP_URL || 'https://matchgo.com.ar',
       );
     } catch (clubNotifyError) {
       console.warn('[confirm-booking] No se pudo notificar al resto del club:', clubNotifyError);

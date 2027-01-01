@@ -19,13 +19,16 @@ export function PartidosPantalla() {
   const limite = sumarDias(fechaHoy(), -14);
   const sinResultado = jugados.filter((p) => p.mi_resultado === null && p.fecha >= limite);
   const resto = pasados.filter((p) => !sinResultado.includes(p));
+  const conLateral = sinResultado.length > 0 || resto.length > 0;
 
   return (
-    <div className="mgn-desliza flex flex-1 flex-col gap-[18px] px-5 pb-6 pt-6" style={{ marginTop: 'env(safe-area-inset-top)' }}>
+    <div className="mgn-desliza mgn-lados flex flex-1 flex-col gap-[18px] pb-6 pt-6 md:gap-7 md:pb-12 md:pt-8" style={{ marginTop: 'env(safe-area-inset-top)' }}>
       <div className="flex items-center justify-between gap-3">
         <Titulo size={26}>Mis partidos</Titulo>
         <button type="button" onClick={() => navigate('/player/abiertos')} className="min-h-[44px] text-[15px] font-semibold text-noche-lima">Buscar partido</button>
       </div>
+      <div className={cn('contents', conLateral && 'md:grid md:grid-cols-[minmax(0,1fr)_300px] md:items-start md:gap-10 lg:grid-cols-[minmax(0,1fr)_340px]')}>
+      <div className="contents md:flex md:min-w-0 md:flex-col md:gap-8">
       {isLoading && <div className="mgn-espera h-[330px] shrink-0 rounded-[24px]" />}
       {error && <><TextoError>No pudimos cargar tus partidos.</TextoError><div className="flex"><Boton chico onClick={() => void refetch()}>Reintentar</Boton></div></>}
       {!isLoading && !error && proximos.length === 0 && (
@@ -34,6 +37,8 @@ export function PartidosPantalla() {
         </Vacio>
       )}
       {proximos.map((p) => <Ticket key={p.id} p={p} />)}
+      </div>
+      <div className="contents md:flex md:min-w-0 md:flex-col md:gap-8">
       {sinResultado.length > 0 && (
         <section className="flex flex-col gap-3">
           <Subtitulo>¿Cómo salió?</Subtitulo>
@@ -54,6 +59,8 @@ export function PartidosPantalla() {
           {!verTodos && resto.length > 3 && <button type="button" onClick={() => setVerTodos(true)} className="min-h-[44px] self-start text-[15px] font-semibold text-noche-lima">Ver todos</button>}
         </section>
       )}
+      </div>
+      </div>
     </div>
   );
 }
@@ -85,20 +92,20 @@ function Ticket({ p }: { p: MiPartido }) {
 
   return (
     <article className="flex shrink-0 flex-col gap-3">
-      <div className="overflow-hidden rounded-[24px] bg-noche-panel">
-        <div className="flex flex-col gap-3.5 bg-noche-azul px-5 pb-[18px] pt-5">
+      <div className="overflow-hidden rounded-[24px] bg-noche-panel lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-3.5 bg-noche-azul px-5 pb-[18px] pt-5 lg:justify-between lg:p-7">
           <div className="flex flex-col gap-1.5">
             <span className="mgn-titulo text-[44px] leading-[46px]">{hhmm(p.hora_inicio)}</span>
             <span className="text-[15px] font-semibold">{diaLargo(p.fecha)}, {p.club_nombre}, {p.cancha_nombre}</span>
           </div>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3 lg:flex-wrap">
             <div className="flex gap-1.5">{p.jugadores.slice(0, 4).map((j, i) => <Avatar key={`${j.nombre}-${i}`} nombre={j.nombre} puesto={i} size={40} className={j.estado === 'pendiente' ? 'opacity-60' : undefined} />)}</div>
             <span className="text-right text-[15px] font-bold">
               {p.cupo === null ? `Son ${p.jugadores.length}` : libres > 0 ? textoFaltan(libres) : p.jugadores.some((j) => j.estado === 'pendiente') ? 'Esperando respuesta' : 'Están los cuatro'}
             </span>
           </div>
         </div>
-        <ol className="flex flex-col gap-3.5 px-5 py-[18px]">
+        <ol className="flex flex-col gap-3.5 px-5 py-[18px] lg:p-7">
           {pasos(p).map((s) => (
             <li key={s.titulo} className="flex items-center gap-3.5">
               <span className={cn('flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-noche-fondo', s.estado === 'listo' ? 'bg-noche-verde' : s.estado === 'ahora' ? 'bg-noche-ambar' : 'bg-noche-suave')}>
@@ -109,9 +116,9 @@ function Ticket({ p }: { p: MiPartido }) {
           ))}
         </ol>
         {p.mp_estado === 'pre_reserva' && p.es_mia && (
-          <div className="flex px-5 pb-5"><Boton onClick={() => intentar(() => pagarConMercadoPago(p.id, p.club_id))}>Pagar {pesos(p.monto_sena)}</Boton></div>
+          <div className="flex px-5 pb-5 lg:col-span-2 lg:px-7 lg:pt-5"><Boton onClick={() => intentar(() => pagarConMercadoPago(p.id, p.club_id))}>Pagar {pesos(p.monto_sena)}</Boton></div>
         )}
-        {faltaComprobante && <div className="px-5 pb-5 [&_.bg-noche-panel]:bg-noche-boton"><ComprobanteSena reservaId={p.id} alias={p.cbu_alias} monto={p.monto_sena} venceEn={p.mp_expira_en} /></div>}
+        {faltaComprobante && <div className="px-5 pb-5 lg:col-span-2 lg:p-7 [&_.bg-noche-panel]:bg-noche-boton"><ComprobanteSena reservaId={p.id} alias={p.cbu_alias} monto={p.monto_sena} venceEn={p.mp_expira_en} /></div>}
       </div>
       {error && <TextoError>{error}</TextoError>}
       <div className="grid grid-cols-3 gap-2.5">
@@ -125,7 +132,7 @@ function Ticket({ p }: { p: MiPartido }) {
 
 function Accion({ n, children, onClick, disabled }: { n: NombreIcono; children: string; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} className="flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-[20px] bg-noche-panel text-[14px] font-semibold">
+    <button type="button" disabled={disabled} onClick={onClick} className="flex min-h-[78px] flex-col items-center justify-center gap-2 md:min-h-[56px] md:flex-row rounded-[20px] bg-noche-panel text-[14px] font-semibold">
       <Icono n={n} size={24} className="text-noche-lima" />{children}
     </button>
   );

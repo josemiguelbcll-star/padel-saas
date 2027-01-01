@@ -165,7 +165,7 @@ export default async function handler(req: any, res: any) {
     const result = await verificarYRegistrarPagoMercadoPago(
       reservaId,
       paymentId,
-      env.APP_URL || 'https://matchogo.vercel.app',
+      env.APP_URL || 'https://matchgo.com.ar',
     );
 
     if (eventoId != null) {

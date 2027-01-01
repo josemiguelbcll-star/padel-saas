@@ -49,7 +49,7 @@ export default async function handler(req: any, res: any) {
     await notificarClubPorReserva(
       reservaId,
       evento,
-      process.env.APP_URL || 'https://matchogo.vercel.app',
+      process.env.APP_URL || 'https://matchgo.com.ar',
     );
     return res.status(200).json({ success: true });
   } catch (error) {

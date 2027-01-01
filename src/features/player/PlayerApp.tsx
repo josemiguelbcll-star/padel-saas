@@ -10,9 +10,10 @@ import { ClubProfilePage } from '@/features/landing';
 import { initNotificationsService } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { Capacitor } from '@capacitor/core';
+import { usePlayerProfile } from './hooks/usePlayerProfile';
 import { useNotificaciones } from './hooks/useNotificaciones';
 import { usePendientes } from './noche/hooks/usePendientes';
-import { BarraInferior, Icono, Logo, type Seccion } from './noche/ui';
+import { BarraInferior, BarraSuperior, Icono, Logo, type Seccion } from './noche/ui';
 import { InicioPantalla } from './noche/pantallas/InicioPantalla';
 import { ReservarPantalla } from './noche/pantallas/ReservarPantalla';
 import { PagarPantalla } from './noche/pantallas/PagarPantalla';
@@ -30,6 +31,22 @@ const RUTA_DE_TAB: Record<string, string> = {
 
 function Marco({ children }: { children: ReactNode }) {
   return <div className="mgn-marco"><div className="mgn">{children}</div></div>;
+}
+
+/** Login y alta. En computadora suma la foto al costado. */
+function Ingreso({ children }: { children: ReactNode }) {
+  return (
+    <div className="mg-player-shell mgn-ingreso">
+      <aside className="relative hidden overflow-hidden md:block" style={{ color: '#f4f7ff' }}>
+        <img src="/assets/noche/espera.webp" alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: '50% 40%' }} />
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(7,18,46,.6) 0%, rgba(7,18,46,.1) 40%, rgba(7,18,46,.92) 100%)' }} />
+        <div className="mgn-ingreso-texto absolute inset-x-10 bottom-12">
+          <p className="mgn-titulo max-w-[460px] text-[38px] leading-[1.12] lg:text-[48px]">Reservá la cancha y armá el equipo.</p>
+        </div>
+      </aside>
+      <div className="mg-player">{children}</div>
+    </div>
+  );
 }
 
 function PlayerAppContent() {
@@ -64,10 +81,10 @@ function PlayerAppContent() {
     );
   }
   if (phase === 'auth') {
-    return <div className="mg-player-shell"><div className="mg-player"><PlayerLoginPage onLogin={login} /></div></div>;
+    return <Ingreso><PlayerLoginPage onLogin={login} /></Ingreso>;
   }
   if (phase === 'onboarding') {
-    return <div className="mg-player-shell"><div className="mg-player"><PlayerOnboarding onComplete={completeOnboarding} /></div></div>;
+    return <Ingreso><PlayerOnboarding onComplete={completeOnboarding} /></Ingreso>;
   }
   return <Marco><AppConSesion /></Marco>;
 }
@@ -78,6 +95,7 @@ function AppConSesion() {
   const queryClient = useQueryClient();
   const { logout, isClubAdmin, clubNombre } = usePlayerSession();
   const { unreadCount } = useNotificaciones();
+  const { profile } = usePlayerProfile();
   const pendientes = usePendientes();
   const [notification, setNotification] = useState<string | null>(null);
   const reload = () => { void queryClient.invalidateQueries({ queryKey: ['my-reservas'] }); };
@@ -94,7 +112,7 @@ function AppConSesion() {
       void (async () => {
         try {
           const apiUrl = Capacitor.isNativePlatform()
-            ? 'https://matchogo.vercel.app/api/confirm-payment'
+            ? 'https://matchgo.com.ar/api/confirm-payment'
             : '/api/confirm-payment';
           const response = await fetch(apiUrl, {
             method: 'POST',
@@ -184,10 +202,13 @@ function AppConSesion() {
     : ruta === 'partidos' || ruta === 'abiertos' ? 'partidos'
     : ruta === 'avisos' ? 'avisos' : ruta === 'perfil' ? 'perfil' : null;
 
+  const sinLeer = activa === 'avisos' ? 0 : Math.max(unreadCount, pendientes.length);
+
   return (
     <>
+      <BarraSuperior activa={activa} avisos={sinLeer} nombre={profile.nombre} foto={profile.avatar_url} />
       {notification && (
-        <div role="status" className="absolute inset-x-4 top-4 z-50 flex items-center gap-3 rounded-2xl bg-noche-texto px-4 py-3 text-[15px] font-semibold text-noche-fondo" style={{ marginTop: 'env(safe-area-inset-top)' }}>
+        <div role="status" className="absolute inset-x-4 top-4 z-50 mx-auto flex max-w-[560px] items-center gap-3 rounded-2xl bg-noche-texto px-4 py-3 text-[15px] font-semibold text-noche-fondo" style={{ marginTop: 'env(safe-area-inset-top)' }}>
           <span className="flex-1">{notification}</span>
           <button type="button" aria-label="Cerrar" onClick={() => setNotification(null)} className="flex h-9 w-9 items-center justify-center"><Icono n="cruz" size={18} /></button>
         </div>
@@ -205,7 +226,7 @@ function AppConSesion() {
         <Route path="jugar" element={<Navigate to="/player/abiertos" replace />} />
         <Route path="*" element={<Navigate to="/player" replace />} />
       </Routes>
-      {activa && <BarraInferior activa={activa} avisos={activa === 'avisos' ? 0 : Math.max(unreadCount, pendientes.length)} />}
+      {activa && <BarraInferior activa={activa} avisos={sinLeer} />}
     </>
   );
 }

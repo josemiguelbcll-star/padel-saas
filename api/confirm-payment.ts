@@ -18,7 +18,7 @@ export default async function handler(req: any, res: any) {
     const result = await verificarYRegistrarPagoMercadoPago(
       Number(reserva_id),
       String(pagoId),
-      process.env.APP_URL || 'https://matchogo.vercel.app',
+      process.env.APP_URL || 'https://matchgo.com.ar',
     );
     return res.status(result.success ? 200 : 202).json(result);
   } catch (error) {

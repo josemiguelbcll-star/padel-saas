@@ -37,7 +37,7 @@ export default async function handler(req: any, res: any) {
   const { reserva_id, club_id, origin_url } = req.body ?? {};
   const authorization = req.headers.authorization || '';
   const accessToken = authorization.replace(/^Bearer\s+/i, '');
-  const appUrl = process.env.APP_URL || origin_url || 'https://matchogo.vercel.app';
+  const appUrl = process.env.APP_URL || origin_url || 'https://matchgo.com.ar';
 
   if (!reserva_id || !club_id || !accessToken) {
     return res.status(400).json({ error: 'Faltan parámetros requeridos: reserva_id, club_id' });

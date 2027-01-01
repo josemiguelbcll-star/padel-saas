@@ -3,7 +3,7 @@ import { Browser } from '@capacitor/browser';
 import { supabase } from '@/lib/supabase';
 
 const nativa = () => Capacitor.isNativePlatform();
-const BASE = 'https://matchogo.vercel.app';
+const BASE = 'https://matchgo.com.ar';
 
 async function token(): Promise<string> {
   const { data: { session } } = await supabase.auth.getSession();

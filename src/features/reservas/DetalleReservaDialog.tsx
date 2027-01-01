@@ -502,7 +502,7 @@ function DetalleReservaBody({
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) throw new Error('Tu sesión venció. Volvé a iniciar sesión.');
         const apiUrl = Capacitor.isNativePlatform()
-          ? 'https://matchogo.vercel.app/api/confirm-booking'
+          ? 'https://matchgo.com.ar/api/confirm-booking'
           : '/api/confirm-booking';
         const response = await fetch(apiUrl, {
           method: 'POST',
@@ -551,7 +551,7 @@ function DetalleReservaBody({
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('Tu sesión venció. Volvé a iniciar sesión.');
       const apiUrl = Capacitor.isNativePlatform()
-        ? 'https://matchogo.vercel.app/api/confirm-booking'
+        ? 'https://matchgo.com.ar/api/confirm-booking'
         : '/api/confirm-booking';
       const response = await fetch(apiUrl, {
         method: 'POST',

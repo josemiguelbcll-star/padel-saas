@@ -238,7 +238,7 @@ export async function notificarJugador(params: EnviarNotificacionParams): Promis
       // En la app nativa (Capacitor) las URLs relativas no resuelven al
       // backend de Vercel — hay que usar la URL absoluta de producción.
       const apiBase = Capacitor.isNativePlatform()
-        ? 'https://matchogo.vercel.app'
+        ? 'https://matchgo.com.ar'
         : '';
       // Llamar a send-pwa-push
       void fetch(`${apiBase}/api/send-pwa-push`, {

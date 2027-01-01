@@ -36,24 +36,25 @@ export function ReservarPantalla() {
 
   return (
     <>
-      <div className="flex shrink-0 flex-col gap-[18px] px-5 pt-5" style={{ marginTop: 'env(safe-area-inset-top)' }}>
+      <div className="mgn-lados flex shrink-0 flex-col gap-[18px] pt-5 md:pt-7" style={{ marginTop: 'env(safe-area-inset-top)' }}>
         <div className="flex items-center gap-3">
           <Volver a={rival ? '/player/perfil' : '/player'} />
           <Titulo size={26}>{rival ? `Desafiá a ${primerNombre(rival.nombre_display)}` : '¿Cuándo jugás?'}</Titulo>
         </div>
-        <div className="mgn-fila -mx-5 gap-2 px-5">
+        <div className="mgn-fila -mx-5 gap-2 px-5 md:mx-0 md:px-0">
           {dias.map((d) => {
             const { nombre, numero } = diaCorto(d);
             const on = d === fecha;
             return (
               <button key={d} type="button" aria-pressed={on} onClick={() => { setFecha(d); setElegido(null); }}
-                className={cn('flex min-h-[64px] w-[52px] shrink-0 flex-col items-center justify-center rounded-[18px]', on ? 'bg-noche-lima text-noche-fondo' : 'bg-noche-panel')}>
+                className={cn('flex min-h-[64px] w-[52px] shrink-0 md:w-auto md:min-w-0 md:flex-1 md:shrink flex-col items-center justify-center rounded-[18px]', on ? 'bg-noche-lima text-noche-fondo' : 'bg-noche-panel')}>
                 <span className="text-[13px] font-semibold">{nombre}</span>
                 <span className="mgn-titulo text-[21px] leading-[26px]">{numero}</span>
               </button>
             );
           })}
         </div>
+        <div className="contents md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-4">
         <Segmentos etiqueta="Momento del día" opciones={FRANJAS} valor={franja} onCambio={(f) => { setFranja(f); setElegido(null); }} />
         {(ciudades.length > 1 || deportes.length > 1) && (
           <div className="flex gap-2.5">
@@ -70,9 +71,11 @@ export function ReservarPantalla() {
             )}
           </div>
         )}
+        </div>
       </div>
 
-      <div className="mgn-desliza flex min-h-0 flex-1 flex-col gap-3.5 p-5">
+      <div className="mgn-dos flex min-h-0 flex-1 flex-col">
+      <div className="mgn-cuerpo mgn-desliza flex min-h-0 flex-1 flex-col gap-3.5 p-5">
         {isLoading && enFranja.length === 0 && [0, 1].map((i) => <div key={i} className="mgn-espera h-[232px] shrink-0 rounded-[20px]" />)}
         {huboError && <TextoError>No pudimos consultar todos los clubes. Revisá tu conexión.</TextoError>}
         {!isLoading && enFranja.length === 0 && (
@@ -83,12 +86,12 @@ export function ReservarPantalla() {
           </Vacio>
         )}
         {enFranja.map((c, i) => (
-          <article key={c.club.id} className="shrink-0 overflow-hidden rounded-[20px] bg-noche-panel">
-            <button type="button" aria-label={`Ver ${c.club.nombre}`} onClick={() => navigate(`/player/club/${c.club.slug}?fecha=${fecha}`)} className="relative block h-28 w-full">
+          <article key={c.club.id} className="shrink-0 overflow-hidden rounded-[20px] bg-noche-panel lg:grid lg:grid-cols-[200px_minmax(0,1fr)]">
+            <button type="button" aria-label={`Ver ${c.club.nombre}`} onClick={() => navigate(`/player/club/${c.club.slug}?fecha=${fecha}`)} className="relative block h-28 w-full lg:h-full">
               <img src={c.club.portada_url ?? FOTOS[i % FOTOS.length]} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: '50% 68%' }} />
-              <span className="mgn-velo-panel absolute inset-0" />
+              <span className="mgn-velo-panel absolute inset-0 lg:hidden" />
             </button>
-            <div className="flex flex-col gap-3.5 px-4 pb-4">
+            <div className="flex flex-col gap-3.5 px-4 pb-4 lg:p-5">
               <div className="flex items-end justify-between gap-2.5">
                 <DosLineas a={<span className="text-[19px]">{c.club.nombre}</span>}
                   b={[c.club.canchas.every((x) => x.cubierta) ? 'Techada' : c.club.canchas.some((x) => x.cubierta) ? 'Techada y al aire libre' : 'Al aire libre', c.club.direccion].filter(Boolean).join(', ')} />
@@ -109,7 +112,12 @@ export function ReservarPantalla() {
           </article>
         ))}
       </div>
-      {elegido && <Elegido {...elegido} fecha={fecha} rival={rival ?? null} />}
+      <aside className="mgn-lateral shrink-0">
+        {elegido ? <Elegido {...elegido} fecha={fecha} rival={rival ?? null} /> : (
+          <div className="hidden md:block"><Vacio titulo="Elegí un horario" texto="Acá vas a ver el precio y el resumen antes de reservar." /></div>
+        )}
+      </aside>
+      </div>
     </>
   );
 }
@@ -139,7 +147,7 @@ function Elegido({ club, turno, fecha, rival }: { club: ClubConTurnos; turno: Tu
   return (
     <Pie>
       {error && <TextoError>{error}</TextoError>}
-      <div className="flex items-center gap-3.5">
+      <div className="flex items-center gap-3.5 md:flex-col md:items-stretch md:gap-5">
         <DosLineas a={`${diaLargo(fecha)}, ${hhmm(turno.hora)}`} b={[club.club.nombre, `${dur} min`, precio ? pesos(precio.total) : null].filter(Boolean).join(', ')} />
         {rival
           ? <Boton chico className="min-h-[52px] px-7 text-[17px]" disabled={enviando} onClick={() => void desafiar()}>{enviando ? 'Enviando...' : 'Desafiar'}</Boton>

@@ -68,16 +68,18 @@ export function PagarPantalla() {
 
   const nombreCancha = reserva?.cancha_nombre ?? cancha?.nombre;
   const encabezado = (
-    <div className="relative h-[236px] shrink-0 overflow-hidden">
-      <img src={datos?.club.portada_url ?? '/assets/noche/paleta.webp'} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: '50% 66%' }} />
+    <div className="mgn-lados-md shrink-0 md:pt-7">
+    <div className="relative h-[236px] overflow-hidden md:h-[190px] md:rounded-[28px] md:bg-noche-barra">
+      <img src={datos?.club.portada_url ?? '/assets/noche/paleta.webp'} alt="" className="mgn-foto absolute inset-0 h-full w-full object-cover" style={{ objectPosition: '50% 66%' }} />
       <div className="mgn-velo-pie absolute inset-0" />
-      <div className="absolute left-5 top-5" style={{ marginTop: 'env(safe-area-inset-top)' }}><Volver sobreFoto a={reserva ? '/player/partidos' : undefined} /></div>
-      <div className="absolute inset-x-5 bottom-1 flex flex-col gap-1">
+      <div className="absolute left-5 top-5 md:left-7 md:top-0 md:flex md:h-full md:items-center" style={{ marginTop: 'env(safe-area-inset-top)' }}><Volver sobreFoto a={reserva ? '/player/partidos' : undefined} /></div>
+      <div className="absolute inset-x-5 bottom-1 flex flex-col gap-1 md:inset-y-0 md:left-24 md:w-[52%] md:justify-center">
         <Titulo size={32}>{fecha ? `${diaLargo(fecha)}, ${hhmm(hora)}` : 'Reservar'}</Titulo>
         <span className="text-[16px]" style={{ color: '#dce5fa' }}>
           {[datos?.club.nombre, nombreCancha, dur || reserva ? `${reserva?.duracion_min ?? dur} minutos` : null].filter(Boolean).join(', ')}
         </span>
       </div>
+    </div>
     </div>
   );
 
@@ -86,29 +88,29 @@ export function PagarPantalla() {
       <>
         {encabezado}
         {enviado ? (
-          <>
-            <div className="flex min-h-0 flex-1 flex-col gap-[18px] px-5 pt-7">
+          <div className="mgn-dos flex min-h-0 flex-1 flex-col">
+            <div className="mgn-cuerpo flex min-h-0 flex-1 flex-col gap-[18px] px-5 pt-7">
               <div className="flex items-center gap-3.5">
                 <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-noche-verde text-noche-fondo"><Icono n="check" size={30} grosor={3} /></span>
                 <Titulo size={26}>Comprobante enviado</Titulo>
               </div>
               <p className="text-[17px] leading-[26px]" style={{ color: '#dce5fa' }}>El horario queda guardado mientras el club lo revisa. Te avisamos apenas lo confirme.</p>
             </div>
-            <Pie><Boton onClick={() => navigate('/player/partidos', { replace: true })}>Ver mi partido</Boton></Pie>
-          </>
-        ) : metodo === 'transferencia' ? (
-          <div className="mgn-desliza flex-1 px-5 py-[22px]">
-            <ComprobanteSena reservaId={reserva.reserva_id} alias={reserva.cbu_alias} monto={reserva.monto_sena} venceEn={reserva.vence_en ?? null} onSubido={() => setEnviado(true)} />
+            <div className="mgn-lateral shrink-0"><Pie><Boton onClick={() => navigate('/player/partidos', { replace: true })}>Ver mi partido</Boton></Pie></div>
           </div>
+        ) : metodo === 'transferencia' ? (
+          <div className="mgn-desliza mgn-lados flex-1 py-[22px]"><div className="md:max-w-[620px]">
+            <ComprobanteSena reservaId={reserva.reserva_id} alias={reserva.cbu_alias} monto={reserva.monto_sena} venceEn={reserva.vence_en ?? null} onSubido={() => setEnviado(true)} />
+          </div></div>
         ) : (
-          <>
-            <div className="flex min-h-0 flex-1 flex-col gap-4 px-5 pt-6">
+          <div className="mgn-dos flex min-h-0 flex-1 flex-col">
+            <div className="mgn-cuerpo flex min-h-0 flex-1 flex-col gap-4 px-5 pt-6">
               <Subtitulo>{errorPago ? 'La cancha está guardada' : 'Abriendo Mercado Pago...'}</Subtitulo>
               <p className="text-[16px] leading-relaxed text-noche-tenue">Tenés 15 minutos para pagar la seña. Cuando se acredita, el turno se confirma solo.</p>
               {errorPago && <TextoError>{errorPago}</TextoError>}
             </div>
-            <Pie><Boton onClick={() => void abrirMercadoPago(reserva.reserva_id)}>Pagar {pesos(reserva.monto_sena)}</Boton></Pie>
-          </>
+            <div className="mgn-lateral shrink-0"><Pie><Boton onClick={() => void abrirMercadoPago(reserva.reserva_id)}>Pagar {pesos(reserva.monto_sena)}</Boton></Pie></div>
+          </div>
         )}
       </>
     );
@@ -116,10 +118,19 @@ export function PagarPantalla() {
 
   const cargando = cargandoClub || disponibilidad.isLoading;
   const sinTurno = !cargando && !cancha;
+  // En celular va en el cuerpo; en computadora, junto al botón.
+  const montos = precio.data && !sinTurno && !cargando && (
+    <dl className="flex flex-col gap-3">
+      {pideSena && <Renglon a="Seña ahora" b={pesos(precio.data.sena)} grande />}
+      {pideSena && <Renglon a="Lo que queda, en el club" b={pesos(precio.data.total - precio.data.sena)} />}
+      <Renglon a="Total de la cancha" b={pesos(precio.data.total)} grande={!pideSena} />
+    </dl>
+  );
   return (
     <>
       {encabezado}
-      <div className="mgn-desliza flex min-h-0 flex-1 flex-col gap-6 px-5 py-[22px]">
+      <div className="mgn-dos flex min-h-0 flex-1 flex-col">
+      <div className="mgn-cuerpo mgn-desliza flex min-h-0 flex-1 flex-col gap-6 px-5 py-[22px]">
         {isError ? <TextoError>No pudimos cargar el club. Volvé a intentar.</TextoError>
           : cargando ? <div className="mgn-espera h-[170px] rounded-[20px]" />
           : sinTurno ? (
@@ -145,24 +156,20 @@ export function PagarPantalla() {
                 ) : (
                   <Vacio titulo="Sin seña" texto="Este club no la pide. El turno queda confirmado al reservar y pagás en el club." />
                 )}
-              {precio.data && (
-                <dl className="flex flex-col gap-3">
-                  {pideSena && <Renglon a="Seña ahora" b={pesos(precio.data.sena)} grande />}
-                  {pideSena && <Renglon a="Lo que queda, en el club" b={pesos(precio.data.total - precio.data.sena)} />}
-                  <Renglon a="Total de la cancha" b={pesos(precio.data.total)} grande={!pideSena} />
-                </dl>
-              )}
+              <div className="md:hidden">{montos}</div>
             </>
           )}
         {errorReserva && <TextoError>{errorReserva}</TextoError>}
       </div>
       {!sinTurno && precio.data && (
-        <Pie>
+        <div className="mgn-lateral shrink-0"><Pie>
+          <div className="hidden md:block">{montos}</div>
           <Boton disabled={reservando} onClick={() => void confirmar()}>
             {reservando ? 'Reservando...' : !pideSena ? 'Confirmar reserva' : metodo === 'mercadopago' ? `Pagar ${pesos(precio.data.sena)}` : 'Reservar y transferir'}
           </Boton>
-        </Pie>
+        </Pie></div>
       )}
+      </div>
     </>
   );
 }
@@ -171,7 +178,7 @@ function Opciones({ titulo, valores, valor, onElegir }: { titulo: string; valore
   return (
     <section className="flex flex-col gap-3">
       <Subtitulo>{titulo}</Subtitulo>
-      <div className="mgn-fila -mx-5 gap-2 px-5">
+      <div className="mgn-fila -mx-5 gap-2 px-5 md:mx-0 md:flex-wrap md:px-0">
         {valores.map((v) => (
           <button key={v.id} type="button" aria-pressed={v.id === valor} onClick={() => onElegir(v.id)}
             className={cn('min-h-[46px] shrink-0 rounded-full px-[18px] text-[15px] font-bold', v.id === valor ? 'bg-noche-lima text-noche-fondo' : 'bg-noche-panel')}>

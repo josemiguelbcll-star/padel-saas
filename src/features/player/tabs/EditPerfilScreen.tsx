@@ -258,7 +258,7 @@ export function EditPerfilScreen({ initial, onSave, onCancel, isSaving }: EditPe
         </div>
 
         {/* Formulario */}
-        <div style={{ padding: '24px 20px 40px', display: 'flex', flexDirection: 'column', gap: 22 }}>
+        <div style={{ padding: '24px 20px 40px', width: '100%', maxWidth: 680, margin: '0 auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 22 }}>
 
           <div>
             <FieldLabel>Nombre completo *</FieldLabel>

@@ -58,7 +58,7 @@ export function useReservarDesdeApp() {
   function dispararEmailReserva(reservaId: number): void {
     const isNative = Capacitor.isNativePlatform();
     const apiUrl = isNative
-      ? 'https://matchogo.vercel.app/api/send-booking-email'
+      ? 'https://matchgo.com.ar/api/send-booking-email'
       : '/api/send-booking-email';
     void fetch(apiUrl, {
       method: 'POST',
